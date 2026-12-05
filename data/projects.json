@@ -3,6 +3,31 @@
   "projects": [
     {
       "hidden": false,
+      "slug": "latent",
+      "name": "Latent",
+      "category": "Web app",
+      "status": "live",
+      "year": "2026",
+      "url": "latent.gzowo.fun",
+      "repo": "https://github.com/JerzySukiennik/latent",
+      "blurb": "Import, rate and develop your RAW photos on Mac and Windows, with edits that never touch the original files.",
+      "body": [
+        "Latent is our own photo developer and catalog for the Mac and Windows, built around the classic two-room workflow: Library to import, sort, rate and find your photos, Develop to edit them. It reads RAW files from most cameras as well as HEIC, JPEG and TIFF, and it never changes the originals. Every edit lives in a catalog and in XMP sidecars that other photo tools can read.",
+        "Under the hood a RAW file goes through LibRaw compiled to WebAssembly and then through a linear Rec.2020 pipeline on the GPU, so white balance, tone curves, the colour mixer, colour grading, lens corrections and crop all follow the slider while you drag. Presets live in groups with a hover preview and an amount slider, and presets saved as .xmp or .lrtemplate files import straight in.",
+        "Try this first: import a card or a folder, press D to jump into Develop and hover over the presets to see them on your photo. Then export with a Shot on frame or a before and after card. With an Anthropic key, Claude names the exported files from what is in the picture. The app updates itself, speaks English and Polish, and comes with four interface themes."
+      ],
+      "stack": [
+        "Electron",
+        "WebGL2",
+        "LibRaw (WebAssembly)",
+        "SQLite",
+        "Preact",
+        "Claude"
+      ],
+      "image": "project-images/latent.webp"
+    },
+    {
+      "hidden": false,
       "slug": "hoodoo",
       "name": "Hoodoo",
       "category": "Web app",
