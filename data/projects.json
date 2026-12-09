@@ -3,6 +3,30 @@
   "projects": [
     {
       "hidden": false,
+      "slug": "deez-ballz",
+      "name": "Deez Ballz",
+      "category": "Game",
+      "status": "live",
+      "year": "2026",
+      "url": "balz.gzowo.fun",
+      "repo": "https://github.com/JerzySukiennik/deez-ballz",
+      "blurb": "A team plinko quiz for class and game night: answer right, aim the ball and smash pegs for points.",
+      "body": [
+        "Deez Ballz is a party quiz on a plinko board. Teams take turns: a right answer earns a drop, the team picks a zone along the top and the ball bounces down through the pegs into a bucket worth 10 to 70. Every peg it hits breaks for bonus points, and each bucket starts the turn behind glass that the first ball shatters.",
+        "There are three modes, OG Ballz, Jingle Ballz with snow and Christmas music, and Ballz Drop for New Year's Eve, plus 28 power-ups. Chonk eats the pegs, Steer stops time so you can fling the ball, Tesla zaps pegs with lightning, and the AI power-up predicts the score of every zone and sometimes hallucinates. The physics runs at a fixed 240 Hz step, so every drop can be played out ahead of time.",
+        "Try this first: open the editor at balz.gzowo.fun/editor, paste a list of questions with Bulk add or search GIPHY for a GIF on each one, press Use in game and play a round with your class. When the game ends, Keep playing adds up to 10 more rounds."
+      ],
+      "stack": [
+        "JavaScript",
+        "Canvas 2D",
+        "Web Audio",
+        "Cloudflare Workers",
+        "GIPHY API"
+      ],
+      "image": "project-images/deez-ballz.webp"
+    },
+    {
+      "hidden": false,
       "slug": "latent",
       "name": "Latent",
       "category": "Web app",
