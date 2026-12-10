@@ -100,7 +100,7 @@ function importmap() {
     three: "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
   };
-  for (const f of ["views.mjs", "map.mjs", "mural.mjs", "life.mjs", "boot.mjs", "weather.mjs", "glass.mjs", "rocket.mjs", "garden.mjs", "fishing.mjs", "hangar.mjs", "board.mjs", "claw.mjs", "folks.mjs", "bank.mjs", "exchange.mjs", "museum.mjs", "paint.mjs", "coaster.mjs", "stencil.mjs", "blimps.mjs", "wall3d.mjs", "season.mjs", "blog.mjs", "cards.mjs", "night.mjs", "camp.mjs", "cinema.mjs", "pets.mjs", "printer.mjs"]) map[`/assets/${f}`] = `/assets/${f}?v=${ver("assets/" + f)}`;
+  for (const f of ["views.mjs", "map.mjs", "mural.mjs", "life.mjs", "boot.mjs", "weather.mjs", "glass.mjs", "rocket.mjs", "garden.mjs", "fishing.mjs", "hangar.mjs", "board.mjs", "claw.mjs", "folks.mjs", "bank.mjs", "exchange.mjs", "museum.mjs", "paint.mjs", "coaster.mjs", "stencil.mjs", "blimps.mjs", "wall3d.mjs", "season.mjs", "blog.mjs", "cards.mjs", "night.mjs", "camp.mjs", "cinema.mjs", "pets.mjs", "printer.mjs", "planet.mjs", "ring.mjs", "oldwall.mjs"]) map[`/assets/${f}`] = `/assets/${f}?v=${ver("assets/" + f)}`;
   return `<script type="importmap">${JSON.stringify({ imports: map })}</script>`;
 }
 
@@ -180,6 +180,36 @@ ${importmap()}
 `;
 }
 
+function planetPage(kind) {
+  const old = kind === "old";
+  const title = (old ? "The Old Wall | " : "Planet Gzowo | ") + S.titleSuffix;
+  const description = old ? "The endless spray wall of Gzowo Labs from before the planet, kept as a look-only archive." : "Gzowo Labs as a tiny round planet: the town turns around a round wall that everyone paints together.";
+  const path = old ? "/old-wall/" : "/planet/";
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1030">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${esc(SITE + path)}">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=${ver("assets/site.css")}">
+<link rel="stylesheet" href="/assets/planet.css?v=${ver("assets/planet.css")}">
+</head>
+<body class="${old ? "ow-body" : "pl-body"}">
+${old ? `<div class="mural" data-mural hidden><canvas></canvas></div>` : `<main class="pl" id="pl" aria-label="Planet Gzowo"></main>`}
+<noscript><p class="nojs">This page needs JavaScript. <a href="/">Back to Gzowo Labs</a></p></noscript>
+${importmap()}
+<script type="module" src="/assets/${old ? "oldwall" : "planet"}.mjs?v=${ver(old ? "assets/oldwall.mjs" : "assets/planet.mjs")}"></script>
+</body>
+</html>
+`;
+}
+
 const pagesDir = join(root, "p");
 rmSync(pagesDir, { recursive: true, force: true });
 for (const key of SECTIONS) rmSync(join(root, key), { recursive: true, force: true });
@@ -197,6 +227,10 @@ for (const key of SECTIONS) {
 
 mkdirSync(join(root, "wall"), { recursive: true });
 writeFileSync(join(root, "wall", "index.html"), wallPage());
+mkdirSync(join(root, "planet"), { recursive: true });
+writeFileSync(join(root, "planet", "index.html"), planetPage("planet"));
+mkdirSync(join(root, "old-wall"), { recursive: true });
+writeFileSync(join(root, "old-wall", "index.html"), planetPage("old"));
 
 for (const p of projects) {
   mkdirSync(join(pagesDir, p.slug), { recursive: true });

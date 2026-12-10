@@ -17,12 +17,14 @@ import { wallArt, WALL_SM, WALL_SKY, WALL_GRASS, WALL_KINDS, setWallKinds, setWa
 import { picker, cutter, simplify } from "/assets/stencil.mjs";
 import { me as wallet, code as walletCode, api, ensure, toast, cone } from "/assets/bank.mjs";
 
-const DB = "https://raft-e8d47-default-rtdb.firebaseio.com";
+let DB = "https://raft-e8d47-default-rtdb.firebaseio.com", NS = "";
 const LOCAL = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
 const DEV = LOCAL.includes(location.hostname) || location.protocol === "file:";
-const FAR = DEV ? "muralWallDev" : "muralWall", FAR_BIN = DEV ? "muralWallTrashDev" : "muralWallTrash", LIVE = DEV ? "muralLiveDev" : "muralLive";
+let FAR = DEV ? "muralWallDev" : "muralWall", FAR_BIN = DEV ? "muralWallTrashDev" : "muralWallTrash", LIVE = DEV ? "muralLiveDev" : "muralLive";
 const pathOf = (p) => FAR + "/" + p, binOf = (p) => FAR_BIN + "/" + p;
-const MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
+let MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
+let SPACE = { gallery: true, inside: null, readOnly: false, title: "" };
+const dbUrl = (path) => DB + "/" + path + ".json" + (NS ? "?ns=" + NS : "");
 const TOUCH = matchMedia("(pointer: coarse)").matches;
 const WX = 1000, WY = 323, SX = 2, UPH = 877, HOST_K = 6;
 const MAX_POINTS = 150, MAX_POSTS = 400, MAX_MINE = 600, TICK = 33, DRIP = 14, SPEED = 1100, LEAD = 110, BACK = 150;
@@ -30,7 +32,16 @@ const RB = 2, TS = 512, MAXZ = 2 ** 30, MINZ = 0.2, ART = 2.5, ARTY = 323 / 129;
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘Z" : "Ctrl+Z";
 let GZONE = { x0: 0, x1: 2000, y0: -877, y1: -40 }, galleryJob = null;
 const inZone = (x, y) => x >= GZONE.x0 && x < GZONE.x1 && y >= GZONE.y0 && y < GZONE.y1;
+export function wallSpace(o) {
+  if (o.db) DB = o.db;
+  NS = o.ns || "";
+  FAR = o.far; FAR_BIN = o.bin; LIVE = o.live;
+  MINE_KEY = "gl-mural-mine-" + (o.mine || o.far);
+  SPACE = { gallery: !!o.gallery, inside: o.inside || null, readOnly: !!o.readOnly, title: o.title || "" };
+  if (!SPACE.gallery) GZONE = { x0: 0, x1: 0, y0: 0, y1: 0 };
+}
 function loadGallery() {
+  if (!SPACE.gallery) return Promise.resolve(null);
   if (!galleryJob) galleryJob = api("/wall/gallery").then((j) => { if (j && j.zone) GZONE = j.zone; setWallGallery(j); return j; }).catch(() => { galleryJob = null; return null; });
   return galleryJob;
 }
@@ -896,7 +907,7 @@ export function createMural(el, opts) {
   let pumpRaf = 0, lodRaf = 0, flashTimer = 0, made = 0, said = "", walkRaf = 0, walkT = 0, stream = null;
   let W = 1, H = 1, k0 = 1, faceTop = 0, cx = 0, cy = 0, Z = 1, ytop = 0, ybot = 1, level = 0, shown = new Set(), pinch = null;
   const props = new Map(), alive = { t: new Set(), s: new Set() }, others = new Map(), ghosts = new Map(), ext = new Set();
-  let host = null, inkV = 0;
+  let host = null, inkV = 0, roPan = null;
   const SID = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9), outbox = { patch: {}, timer: 0, busy: false };
   let tapes = [], sheets = [], tapeDrag = null, sheetDrag = null, rip = null, liftDrag = null, peels = [], lifts = [], peelRaf = 0, hoverK = "", tipped = false;
   let lapse = null, lapseEl = null, pick = null, cut = null, caps = null, tapeL = null, sheetL = null, flapL = null, layRaf = 0, ovRaf = 0, hint = "", cardPat = null;
@@ -1909,7 +1920,7 @@ export function createMural(el, opts) {
     return null;
   }
 
-  const liveUrl = (path) => DB + "/" + LIVE + "/" + path + ".json";
+  const liveUrl = (path) => dbUrl(LIVE + "/" + path);
   function save(path, data, method = "PUT", keep = false) {
     return fetch(liveUrl(path), { method, body: data === null ? undefined : JSON.stringify(data), keepalive: keep }).then((r) => { if (!r.ok) throw r.status; }).catch(() => {});
   }
@@ -1967,9 +1978,9 @@ export function createMural(el, opts) {
     if (value === null || value === undefined) delete o[k]; else o[k] = value;
   }
   function openLive() {
-    if (liveSrc || !(active || host) || document.hidden || typeof EventSource === "undefined") return;
+    if (SPACE.readOnly || liveSrc || !(active || host) || document.hidden || typeof EventSource === "undefined") return;
     liveTree = {};
-    const src = (liveSrc = new EventSource(DB + "/" + LIVE + ".json"));
+    const src = (liveSrc = new EventSource(dbUrl(LIVE)));
     src.addEventListener("put", (e) => { const m = message(e); if (m && typeof m.path === "string") liveEvent(m.path, m.data, false); });
     src.addEventListener("patch", (e) => { const m = message(e); if (m && typeof m.path === "string" && m.data && typeof m.data === "object") liveEvent(m.path, m.data, true); });
     src.onerror = () => {};
@@ -2118,13 +2129,14 @@ export function createMural(el, opts) {
     pushLive({ s: null });
   }
   function here(e) {
-    if (!(active || host) || lapse) return;
+    if (SPACE.readOnly || !(active || host) || lapse) return;
     const [x, y] = wallPoint(e.clientX, e.clientY), p = Math.max(0, Math.floor(x / WX));
     pushLive({ p, x: x - p * WX, y, n: nick(), c: tintKey() });
   }
   const nick = () => { try { const m = wallet(); return m && typeof m.nick === "string" ? m.nick.slice(0, 16) : ""; } catch (e) { return ""; } };
   const tintKey = () => (tool === "tape" ? "tape" : tool === "stencil" ? "card" : tool === "eraser" || tool === "wipe" ? "eraser" : tool === "bands" ? "rainbow" : tool === "spray" || tool === "roller" ? color : hex);
   function leaveLive() {
+    if (SPACE.readOnly) return;
     clearTimeout(outbox.timer);
     outbox.timer = 0;
     outbox.patch = {};
@@ -2295,7 +2307,7 @@ export function createMural(el, opts) {
   }
 
   function connect() {
-    const q = DB + "/" + FAR + ".json";
+    const q = dbUrl(FAR);
     if (typeof EventSource === "undefined") { fetch(q).then((r) => r.json()).then((d) => ingest("/", d)).catch(() => {}); return; }
     const src = (stream = new EventSource(q));
     src.addEventListener("put", (e) => { const msg = message(e); if (msg && typeof msg.path === "string") ingest(msg.path, msg.data); });
@@ -2424,7 +2436,7 @@ export function createMural(el, opts) {
     const id = pushId();
     closeBox();
     matsIn({ [id]: { ...box, t: Date.now() } }, false);
-    fetch(DB + "/" + FAR + "/mats/" + id + ".json", { method: "PUT", body: JSON.stringify({ ...box, t: SV }) })
+    fetch(dbUrl(FAR + "/mats/" + id), { method: "PUT", body: JSON.stringify({ ...box, t: SV }) })
       .then((r) => { if (!r.ok) throw r.status; })
       .catch(() => { matsIn({ [id]: null }, false); flash("COULD NOT CHANGE THE WALL, TRY AGAIN"); });
   }
@@ -2755,7 +2767,7 @@ export function createMural(el, opts) {
     pack(it);
     remember(it.id, it.g || it.id, it.p);
     posted++;
-    it.saved = fetch(DB + "/" + pathOf(it.p) + "/" + it.id + ".json", { method: "PUT", body: JSON.stringify({ ...body(it), t: { ".sv": "timestamp" } }) })
+    it.saved = fetch(dbUrl(pathOf(it.p) + "/" + it.id), { method: "PUT", body: JSON.stringify({ ...body(it), t: { ".sv": "timestamp" } }) })
       .then((r) => { if (!r.ok) throw r.status; })
       .catch(() => {
         it.local = true;
@@ -2774,7 +2786,7 @@ export function createMural(el, opts) {
     patch[pathOf(it.p) + "/" + id] = null;
     patch[binOf(it.p) + "/" + id] = { ...body(it), e: { ".sv": "timestamp" } };
     (it.saved || Promise.resolve())
-      .then(() => { if (it.local) return { ok: true }; return fetch(DB + "/.json", { method: "PATCH", body: JSON.stringify(patch) }); })
+      .then(() => { if (it.local) return { ok: true }; return fetch(dbUrl(""), { method: "PATCH", body: JSON.stringify(patch) }); })
       .then((r) => { if (!r.ok) throw r.status; })
       .catch(() => { if (g) remember(id, g, it.p); insert(it, false); sync(); flash("COULD NOT UNDO THAT, TRY AGAIN"); });
   }
@@ -2785,7 +2797,7 @@ export function createMural(el, opts) {
   }
 
   function undo() {
-    if (live || lapse) return;
+    if (SPACE.readOnly || live || lapse) return;
     let last = null;
     for (let i = order.length - 1; i >= 0 && !last; i--) last = find(order[i], minePanel[order[i]] || 0);
     if (!last) { flash("NOTHING OF YOURS LEFT TO UNDO"); return; }
@@ -2797,7 +2809,7 @@ export function createMural(el, opts) {
   }
 
   function redoLast() {
-    if (live || lapse) return;
+    if (SPACE.readOnly || live || lapse) return;
     const group = redo.pop();
     if (!group) return;
     const g = newGroup();
@@ -3040,6 +3052,7 @@ export function createMural(el, opts) {
   function cursor() {
     if (!view) return;
     hoverK = "";
+    if (SPACE.readOnly) { if (ring) ring.hidden = true; view.style.cursor = roPan ? "grabbing" : "grab"; return; }
     const d = ringFor();
     ringD = Math.max(4, Math.round(d));
     if (ring) {
@@ -3089,7 +3102,7 @@ export function createMural(el, opts) {
     chrome.setAttribute("aria-label", "The Wall, spray paint");
     chrome.hidden = true;
     const rbB = (attrs, ico, label, title) => `<button type="button" class="rb-b" ${attrs} title="${title || label}">${T16(ico)}<span>${label}</span></button>`;
-    const grp = (name, body, cls = "") => `<div class="rb-g${cls}"><div class="rb-t">${body}</div><div class="rb-n">${name}</div></div>`;
+    const grp = (name, body, cls = "") => `<div class="rb-g${cls}" data-g="${name}"><div class="rb-t">${body}</div><div class="rb-n">${name}</div></div>`;
     const tl = (list) => list.map(([t, title]) => rbB(`data-tool="${t}"`, ICONS[t], { bands: "Rainbow", roller: "Roller", wipe: "Wipe" }[t] || title.split(",")[0].replace("Spray can", "Spray").replace("Masking tape", "Tape").replace("Stencils", "Stencil"), title)).join("").replace('data-tool="roller" title', 'data-tool="roller" style="position:relative" title').replace(/(data-tool="roller"[^>]*>)/, '$1<i class="rb-lv" aria-hidden="true"><b data-roll-lv></b></i>');
     chrome.innerHTML =
       `<header class="tb"><span class="tb-i">${icon("bricks")}</span><h2 class="tb-t">The Wall - Paint</h2><span class="tb-btns"><button class="tb-x" type="button" data-pt-close aria-label="Back to the map"></button></span></header>` +
@@ -3104,6 +3117,13 @@ export function createMural(el, opts) {
       `</div><div class="pt-mid"><div class="pt-hole">` +
       `<div class="pt-lapse" role="status" hidden><span class="pt-lapse-d" data-lapse-date></span><span class="pt-bar"><i></i></span><button class="btn" type="button" data-lapse-stop>Stop</button></div></div></div>` +
       `<footer class="stb"><span data-where>The start of the wall</span><span data-hint>${HINTS.paint}</span><span class="stb-act"><button class="btn" type="button" data-pt-close>Back to the map</button></span></footer>`;
+    if (SPACE.readOnly) {
+      chrome.classList.add("is-ro");
+      chrome.setAttribute("aria-label", SPACE.title || "The old wall");
+      chrome.querySelector(".tb-t").textContent = SPACE.title || "The Old Wall";
+      chrome.querySelector("[data-hint]").textContent = "Look only: drag to move, the wheel or a pinch to zoom, Replay to watch it get painted";
+      chrome.querySelectorAll("[data-pt-close]").forEach((b) => { if (b.classList.contains("btn")) b.textContent = "Back to the planet"; else b.setAttribute("aria-label", "Back to the planet"); });
+    }
     document.body.appendChild(chrome);
     view = document.createElement("div");
     view.className = "wv";
@@ -3280,6 +3300,12 @@ export function createMural(el, opts) {
       }
       if (e.button !== 0 || live || pinch || tapeDrag || sheetDrag || rip || liftDrag) return;
       e.preventDefault();
+      if (SPACE.readOnly) {
+        roPan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx, cy };
+        try { view.setPointerCapture(e.pointerId); } catch (err) {}
+        view.style.cursor = "grabbing";
+        return;
+      }
       if (sampling) { sampleAt(e); return; }
       if (sellMode) {
         if (selling && (selling.busy || selling.quote)) return;
@@ -3306,6 +3332,7 @@ export function createMural(el, opts) {
       const [ux, uy] = wallPoint(e.clientX, e.clientY);
       if (ux < 0 || uy < -UPH || uy > WY) return;
       if (inZone(ux, uy)) { flash("THIS IS THE WALL GALLERY, PAINT BELOW IT"); return; }
+      if (SPACE.inside && !SPACE.inside(ux, uy)) return;
       try { view.setPointerCapture(e.pointerId); } catch (err) {}
       gesture = { id: e.pointerId, t0: performance.now() };
       redo.length = 0;
@@ -3329,6 +3356,16 @@ export function createMural(el, opts) {
         present();
         return;
       }
+      if (roPan && e.pointerId === roPan.id) {
+        const ppu = k0 * Z;
+        cx = roPan.cx - (e.clientX - roPan.x) / ppu;
+        cy = roPan.cy - (e.clientY - roPan.y) / ppu;
+        clampView();
+        present();
+        step();
+        return;
+      }
+      if (SPACE.readOnly) return;
       if (rip && e.pointerId === rip.id) { moveRip(e); here(e); return; }
       if (liftDrag && e.pointerId === liftDrag.id) { moveLift(e); here(e); return; }
       if (tapeDrag && e.pointerId === tapeDrag.id) { tapeDrag.b = wallPoint(e.clientX, e.clientY); overlaysSoon(); here(e); return; }
@@ -3351,6 +3388,7 @@ export function createMural(el, opts) {
     });
     const up = (e) => {
       touches.delete(e.pointerId);
+      if (roPan && e.pointerId === roPan.id) { roPan = null; view.style.cursor = "grab"; return; }
       if (pinch) { if (!touches.size) pinch = null; else if (touches.size >= 2) pinch = two(); return; }
       if (rip && e.pointerId === rip.id) { endRip(e.type === "pointercancel"); return; }
       if (liftDrag && e.pointerId === liftDrag.id) { endLift(e.type === "pointercancel"); return; }
@@ -3485,7 +3523,7 @@ export function createMural(el, opts) {
     dot.style.boxShadow = tool === "eraser" || tool === "wipe" ? "0 0 0 1px #000" : "";
     const key = recent.join() + "|" + cur;
     if (key !== recentKey) { recentKey = key; chrome.querySelector("[data-recent]").innerHTML = recent.map((h) => `<button type="button" data-color="${h}" title="${h}" aria-pressed="${h === cur}" style="background:${swatchBg(h)}"></button>`).join(""); }
-    const h = HINTS[tool] || HINTS.paint;
+    const h = SPACE.readOnly ? "Look only: drag to move around, the wheel or a pinch zooms, Replay shows how it got painted" : HINTS[tool] || HINTS.paint;
     if (h !== hint) { hint = h; chrome.querySelector("[data-hint]").textContent = h; }
     where();
     if (active) { cursor(); drawOverlays(); }
@@ -3553,6 +3591,7 @@ export function createMural(el, opts) {
     const [ux, uy] = wallPoint(e.clientX, e.clientY);
     if (ux < 0 || uy < -UPH || uy > WY) return;
     if (inZone(ux, uy)) { flash("THIS IS THE WALL GALLERY, PAINT BELOW IT"); return; }
+    if (SPACE.inside && !SPACE.inside(ux, uy)) return;
     gesture = { id: e.pointerId, t0: performance.now() };
     redo.length = 0;
     client = [e.clientX, e.clientY];
