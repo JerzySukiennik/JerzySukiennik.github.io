@@ -26,7 +26,8 @@ let MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
 let SPACE = { gallery: true, inside: null, readOnly: false, title: "" };
 const dbUrl = (path) => DB + "/" + path + ".json" + (NS ? "?ns=" + NS : "");
 const TOUCH = matchMedia("(pointer: coarse)").matches;
-const WX = 1000, WY = 323, SX = 2, UPH = 877, HOST_K = 6;
+const WX = 1000, WY = 323, SX = 2, HOST_K = 6;
+let UPH = 877;
 const MAX_POINTS = 150, MAX_POSTS = 400, MAX_MINE = 600, TICK = 33, DRIP = 14, SPEED = 1100, LEAD = 110, BACK = 150;
 const RB = 2, TS = 512, MAXZ = 2 ** 30, MINZ = 0.2, ART = 2.5, ARTY = 323 / 129;
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘Z" : "Ctrl+Z";
@@ -34,6 +35,7 @@ let GZONE = { x0: 0, x1: 2000, y0: -877, y1: -40 }, galleryJob = null;
 const inZone = (x, y) => x >= GZONE.x0 && x < GZONE.x1 && y >= GZONE.y0 && y < GZONE.y1;
 export function wallSpace(o) {
   if (o.db) DB = o.db;
+  if (o.top) UPH = o.top;
   NS = o.ns || "";
   FAR = o.far; FAR_BIN = o.bin; LIVE = o.live;
   MINE_KEY = "gl-mural-mine-" + (o.mine || o.far);

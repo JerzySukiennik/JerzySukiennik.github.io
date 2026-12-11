@@ -1,0 +1,5 @@
+/* The old wall archive page: the look-only paint view keeps only View and History. */
+.ow-body{background:#2b2f36}
+.ow-body .paint{bottom:0}
+.paint.is-ro .rb-g:not([data-g="View"]):not([data-g="History"]){display:none}
+.paint.is-ro .rb-g[data-g="History"] [data-undo],.paint.is-ro .rb-g[data-g="History"] [data-redo],.paint.is-ro [data-big],.paint.is-ro [data-cancur]{display:none}

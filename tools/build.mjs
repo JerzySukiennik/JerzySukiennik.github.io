@@ -100,7 +100,7 @@ function importmap() {
     three: "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
   };
-  for (const f of ["views.mjs", "map.mjs", "mural.mjs", "life.mjs", "boot.mjs", "weather.mjs", "glass.mjs", "rocket.mjs", "garden.mjs", "fishing.mjs", "hangar.mjs", "board.mjs", "claw.mjs", "folks.mjs", "bank.mjs", "exchange.mjs", "museum.mjs", "paint.mjs", "coaster.mjs", "stencil.mjs", "blimps.mjs", "wall3d.mjs", "season.mjs", "blog.mjs", "cards.mjs", "night.mjs", "camp.mjs", "cinema.mjs", "pets.mjs", "printer.mjs", "planet.mjs", "ring.mjs", "oldwall.mjs", "planet-sprites.mjs", "orb.mjs"]) map[`/assets/${f}`] = `/assets/${f}?v=${ver("assets/" + f)}`;
+  for (const f of ["views.mjs", "map.mjs", "mural.mjs", "life.mjs", "boot.mjs", "weather.mjs", "glass.mjs", "rocket.mjs", "garden.mjs", "fishing.mjs", "hangar.mjs", "board.mjs", "claw.mjs", "folks.mjs", "bank.mjs", "exchange.mjs", "museum.mjs", "paint.mjs", "coaster.mjs", "stencil.mjs", "blimps.mjs", "wall3d.mjs", "season.mjs", "blog.mjs", "cards.mjs", "night.mjs", "camp.mjs", "cinema.mjs", "pets.mjs", "printer.mjs", "oldwall.mjs", "tower.mjs", "dock.mjs", "tower-sprites.mjs"]) map[`/assets/${f}`] = `/assets/${f}?v=${ver("assets/" + f)}`;
   return `<script type="importmap">${JSON.stringify({ imports: map })}</script>`;
 }
 
@@ -181,10 +181,32 @@ ${importmap()}
 }
 
 function planetPage(kind) {
-  const old = kind === "old";
-  const title = (old ? "The Old Wall | " : "Planet Gzowo | ") + S.titleSuffix;
-  const description = old ? "The endless spray wall of Gzowo Labs from before the planet, kept as a look-only archive." : "Gzowo Labs as a tiny round planet: the town turns around a round wall that everyone paints together.";
-  const path = old ? "/old-wall/" : "/planet/";
+  const old = kind === "old", tower = kind === "tower";
+  const title = (old ? "The Old Wall | " : tower ? "The Tower | " : "Planet Gzowo | ") + S.titleSuffix;
+  const description = old ? "The endless spray wall of Gzowo Labs from before the tower, kept as a look-only archive." : tower ? "Gzowo Labs as one tall brick tower by the river Narew: everyone paints its wall together, rockets launch next door." : "Gzowo Labs as a tiny round planet: the town turns around a round wall that everyone paints together.";
+  const path = old ? "/old-wall/" : tower ? "/tower/" : "/planet/";
+  if (tower) return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16204a">
+<meta name="robots" content="noindex">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${esc(SITE + path)}">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=${ver("assets/site.css")}">
+<link rel="stylesheet" href="/assets/tower.css?v=${ver("assets/tower.css")}">
+</head>
+<body class="tw-body">
+<main class="tw" id="tw" aria-label="The Tower"></main>
+<noscript><p class="nojs">This page needs JavaScript. <a href="/">Back to Gzowo Labs</a></p></noscript>
+${importmap()}
+<script type="module" src="/assets/tower.mjs?v=${ver("assets/tower.mjs")}"></script>
+</body>
+</html>
+`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -198,7 +220,7 @@ function planetPage(kind) {
 <link rel="canonical" href="${esc(SITE + path)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css?v=${ver("assets/site.css")}">
-<link rel="stylesheet" href="/assets/planet.css?v=${ver("assets/planet.css")}">
+<link rel="stylesheet" href="/assets/oldwall.css?v=${ver("assets/oldwall.css")}">
 </head>
 <body class="${old ? "ow-body" : "pl-body"}">
 ${old ? `<div class="mural" data-mural hidden><canvas></canvas></div>` : `<main class="pl" id="pl" aria-label="Planet Gzowo"></main>`}
@@ -227,10 +249,10 @@ for (const key of SECTIONS) {
 
 mkdirSync(join(root, "wall"), { recursive: true });
 writeFileSync(join(root, "wall", "index.html"), wallPage());
-mkdirSync(join(root, "planet"), { recursive: true });
-writeFileSync(join(root, "planet", "index.html"), planetPage("planet"));
 mkdirSync(join(root, "old-wall"), { recursive: true });
 writeFileSync(join(root, "old-wall", "index.html"), planetPage("old"));
+mkdirSync(join(root, "tower"), { recursive: true });
+writeFileSync(join(root, "tower", "index.html"), planetPage("tower"));
 
 for (const p of projects) {
   mkdirSync(join(pagesDir, p.slug), { recursive: true });
