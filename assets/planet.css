@@ -14,7 +14,7 @@
 .pl.is-wall .pl-wall{cursor:none}
 .pl-tiles canvas{position:absolute;left:0;top:0;transform-origin:0 0}
 .pl-slot{position:absolute;left:0;top:0;width:0;height:0}
-.pl-b{position:absolute;image-rendering:pixelated;-webkit-user-drag:none;cursor:pointer;transition:filter .18s}
+.pl-b{position:absolute;image-rendering:auto;-webkit-user-drag:none;cursor:pointer;transition:filter .18s}
 .pl-b:hover{filter:brightness(1.08) drop-shadow(0 0 2px rgba(255,255,255,.85))}
 .pl-b.prop{cursor:default}
 .pl-b.prop:hover{filter:none}
@@ -89,3 +89,12 @@
 .rg.port .rg-chips .rg-l{left:-28px;width:56px;font-size:8.5px;letter-spacing:.03em;line-height:1.05}
 .rg.port .rg-fan .rg-b:not(.cap){width:36px;height:36px;left:-18px;top:-18px}
 .rg.port .rg-fan .rg-sw{width:24px;height:24px}
+.pl-orb{position:absolute;left:0;top:0;z-index:5;pointer-events:none;transition:opacity .35s}
+.pl-orb[hidden]{display:none}
+.pl.is-3d:not(.is-wall) .pl-bricks,.pl.is-3d:not(.is-wall) .pl-tiles{visibility:hidden}
+.pl.is-3d .pl-wall{background:radial-gradient(circle,#1b1430 0,#0d0a1a 100%)}
+.pl.is-wall .pl-wall{background:#b9472b}
+.pl-shapes{display:flex;gap:4px;padding:4px;border:1.5px solid rgba(255,255,255,.85);border-radius:999px;background:rgba(11,16,48,.55);pointer-events:auto}
+.pl-top .pl-shapes button{padding:5px 12px;border:0;border-radius:999px;background:none}
+.pl-top .pl-shapes button[aria-checked="true"]{background:#fff;color:#111}
+@media (max-width:600px){.pl-top{flex-wrap:wrap}.pl-shapes{order:3;margin:8px auto 0}.pl-top .pl-shapes button{padding:5px 9px}}

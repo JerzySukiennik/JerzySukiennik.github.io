@@ -5,6 +5,8 @@
 import { createMural, paintOp, wallSpace } from "/assets/mural.mjs";
 import { wallFace } from "/assets/map.mjs";
 import { createRing } from "/assets/ring.mjs";
+import { SPRITES } from "/assets/planet-sprites.mjs";
+import { createOrb, SHAPES } from "/assets/orb.mjs";
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(location.hostname);
 const WCX = 500, WCY = -177, WR = 500, Y0 = WCY - WR, TU = 125, HOST = 6 / 1.15, RA = 96, ZMAX = 14;
@@ -13,17 +15,8 @@ const TOUCH = matchMedia("(pointer: coarse)").matches;
 const inside = (x, y) => (x - WCX) ** 2 + (y - WCY) ** 2 <= WR * WR;
 wallSpace({ db: LOCAL ? `http://${location.hostname}:9000` : "", ns: LOCAL ? "demo-gzowo-default-rtdb" : "", far: "planetWall", bin: "planetWallTrash", live: "planetLive", mine: "planet", inside });
 
-const SPR = {
-  launchpad: [174, 424], pine: [85, 118], arcade: [315, 341], tree1: [98, 103], tree2: [72, 101], tree3: [82, 90], lab: [248, 277], workshop: [262, 166], bush: [64, 63],
-  billboard: [206, 267], mailbox: [51, 88], signpost: [129, 199], hangar: [400, 267], board: [190, 173], claw: [92, 179], booth: [150, 145], exchange: [330, 323],
-  museum: [380, 200], store: [190, 159], kiosk: [170, 252], cinema: [260, 216], camp: [250, 124], prints: [190, 164], starnet: [250, 232], oldwall: [200, 150],
-};
-const TOWN = [
-  ["launchpad", "Launch pad"], ["pine"], ["arcade", "Arcade"], ["tree1"], ["lab", "Lab"], ["workshop", "Workshop"], ["bush"], ["billboard", "Reviews"], ["mailbox", "Guestbook"],
-  ["oldwall", "The old wall, look only"], ["hangar", "Hangar"], ["pine"], ["board", "Cork board"], ["claw", "Claw machine"], ["booth", "Folk maker"], ["camp", "Campfire"],
-  ["tree3"], ["exchange", "Exchange"], ["museum", "Museum"], ["store", "Store"], ["kiosk", "Card kiosk"], ["cinema", "Cinema"], ["prints", "Guest printer"], ["starnet", "StarNet"],
-  ["tree2"], ["signpost", "Gzowo 34"],
-];
+const TOWN = ["launch", "windsock", "hangar", "pine", "lab", "workshop", "lamp", "arcade", "starnet", "tree", "cinema", "claw", "booth", "camp", "pond", "gull",
+  "garden", "autumn", "oldwall", "board", "prints", "store", "kiosk", "museum", "exchange"];
 
 const hash = (a, b = 0, c = 0) => {
   let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 1442695041)) | 0;
@@ -40,7 +33,7 @@ export function createPlanet(root) {
   root.innerHTML = `<canvas class="pl-sky" aria-hidden="true"></canvas>
 <div class="pl-view"><div class="pl-cam"><div class="pl-town"><canvas class="pl-grass" aria-hidden="true"></canvas></div><div class="pl-wall" role="button" tabindex="0" aria-label="The round wall, click to paint"><canvas class="pl-bricks" aria-hidden="true"></canvas><div class="pl-tiles"></div></div><canvas class="pl-rim" aria-hidden="true"></canvas></div></div><canvas class="pl-frame" aria-hidden="true"></canvas>
 <canvas class="pl-ov" aria-hidden="true"></canvas><div class="pl-who" aria-hidden="true"></div><i class="pl-brush" hidden></i><span class="pl-tag" aria-hidden="true"></span>
-<header class="pl-top"><img src="/assets/gzowo-labs-logo-white.svg" alt="gzowo labs"><span class="sp"></span><a href="/old-wall/" data-old>The old wall</a></header>
+<header class="pl-top"><img src="/assets/gzowo-labs-logo-white.svg" alt="gzowo labs"><span class="sp"></span><span class="pl-shapes" role="radiogroup" aria-label="Wall shape">${SHAPES.map(([k, n]) => `<button type="button" data-shape="${k}" role="radio" aria-checked="false">${n}</button>`).join("")}</span><span class="sp"></span><a href="/old-wall/" data-old>The old wall</a></header>
 <p class="pl-hint">Drag to turn the planet. Click the wall to paint.</p>`;
   const $ = (s) => root.querySelector(s);
   const sky = $(".pl-sky"), cam = $(".pl-cam"), town = $(".pl-town"), grass = $(".pl-grass"), wall = $(".pl-wall"), bricks = $(".pl-bricks"), tilesEl = $(".pl-tiles"), rim = $(".pl-rim");
@@ -52,10 +45,40 @@ export function createPlanet(root) {
   const base = [], detail = new Map(), jobs = new Set();
   let rBase = 1, rDet = 0, ovKey = "", ovCam = "";
 
+  let fullBricks = null;
+  function wallTexture() {
+    const N = 1024, cv = document.createElement("canvas"), c = cv.getContext("2d");
+    cv.width = cv.height = N;
+    if (!fullBricks) {
+      fullBricks = document.createElement("canvas");
+      fullBricks.width = fullBricks.height = 400;
+      const b = fullBricks.getContext("2d"), img = b.createImageData(400, 400), d = img.data;
+      for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) { const col = wallFace(x + 2, y + 11), i = (y * 400 + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; }
+      b.putImageData(img, 0, 0);
+    }
+    c.imageSmoothingEnabled = false;
+    c.drawImage(fullBricks, 0, 0, N, N);
+    c.imageSmoothingEnabled = true;
+    const k = N / (2 * WR);
+    base.forEach((t) => c.drawImage(t.cv, t.v.x0 * k, (t.v.y0 - Y0) * k, TU * k, TU * k));
+    return cv;
+  }
+
   const holder = document.createElement("div");
   const core = createMural(holder, { headless: true, onExit() {} });
   const api = core.attach({ aim: () => aimPt, pick() {}, sync() { ring.sync(); }, roll(q) { ring.roll(q); } });
   const ring = createRing(root, api, { zoom: (f) => zoomAt(f, W / 2, H / 2, true), exit: leaveWall });
+  const orb = createOrb(root, { texture: wallTexture });
+  function setShape(k) {
+    if (!SHAPES.some(([x]) => x === k)) k = "flat";
+    orb.set(k);
+    root.classList.toggle("is-3d", k !== "flat");
+    root.querySelectorAll("[data-shape]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.shape === k)));
+    try { localStorage.setItem("gl-planet-shape", k); } catch (e) {}
+    placeOrb();
+  }
+  function placeOrb() { if (mode === "planet" || mode === "fly") { const w = wallScreen(); orb.place(w.x, w.y, w.r); } }
+  root.addEventListener("click", (e) => { const b = e.target.closest("[data-shape]"); if (b) setShape(b.dataset.shape); });
 
   const toWorld = (sx, sy) => [C.x + (sx - W / 2) / C.z, C.y + (sy - H / 2) / C.z];
   const toScreen = (wx, wy) => [W / 2 + (wx - C.x) * C.z, H / 2 + (wy - C.y) * C.z];
@@ -65,7 +88,7 @@ export function createPlanet(root) {
   function layout() {
     W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
     port = H > W * 1.12;
-    R = port ? Math.min(W * 0.36, H * 0.26) : Math.min(W, H) * 0.31;
+    R = port ? Math.min(W * 0.42, H * 0.3) : Math.min(W, H) * 0.345;
     rw = R * 0.8; s = rw / WR;
     home = { x: 0, y: port ? -R * 0.06 : -R * 0.04, z: 1 };
     const band = 78, gap = port ? 10 : 14;
@@ -74,6 +97,7 @@ export function createPlanet(root) {
     if (mode === "planet") Object.assign(C, home);
     else { C.z = Math.max(zWall, Math.min(zWall * ZMAX, C.z)); clampCam(); }
     drawSky(); drawGrass(); drawRim(); drawBricks(); placeTown(); makeBase(); placeFrame();
+    if (mode === "planet") setTimeout(placeOrb);
     if (mode === "wall") clip(true);
     apply();
     if (mode === "wall") ring.layout(ringGeo());
@@ -191,48 +215,31 @@ export function createPlanet(root) {
     Object.assign(bricks.style, { left: "0px", top: "0px", width: rw * 2 + "px", height: rw * 2 + "px" });
   }
 
-  let oldArt = null;
-  function oldWallArt() {
-    if (oldArt) return oldArt;
-    const w = 100, h = 75, cv = document.createElement("canvas"), c = cv.getContext("2d");
-    cv.width = w; cv.height = h;
-    const img = c.createImageData(w, h), d = img.data, top = (x) => 10 + Math.round(vnoise(x / 6, 31) * 12 + hash(x, 32) * 2);
-    const tags = [["#ff4fa6", 18, 30, 26], ["#35c8e6", 44, 40, 20], ["#ffd23a", 62, 24, 28], ["#7b5cff", 30, 52, 22]];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      let col = null;
-      if (y >= 62) col = y === 62 || x === 2 || x === w - 3 ? [58, 54, 50] : y < 66 ? [150, 146, 140] : [120, 116, 110];
-      else if (x >= 4 && x < w - 4 && y >= top(x)) {
-        col = wallFace(x + 2, y + 11);
-        if (y === top(x) || x === 4 || x === w - 5) col = [76, 30, 20];
-        for (const [hx, cx, cy, sp] of tags) if (Math.abs(y - cy - Math.sin((x - cx) / 4) * 5) < 1.6 && Math.abs(x - cx) < sp) col = rgb(hx);
-      }
-      if (!col) continue;
-      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
-    }
-    c.putImageData(img, 0, 0);
-    return (oldArt = cv.toDataURL());
-  }
-
   function placeTown() {
     town.querySelectorAll(".pl-slot").forEach((n) => n.remove());
-    const total = TOWN.reduce((a, [n]) => a + SPR[n][0], 0), K = (0.93 * 2 * Math.PI * R) / total, gap = (0.07 * 2 * Math.PI * R) / TOWN.length;
-    let at = -(SPR[TOWN[0][0]][0] * K) / 2;
-    TOWN.forEach(([name, label]) => {
-      const [w, h] = SPR[name], bw = w * K, a = ((at + bw / 2) / R) * (180 / Math.PI);
-      at += bw + gap;
+    const dims = TOWN.map((name) => {
+      const S = SPRITES[name], h = S.tall / S.ay, w = (h * S.w) / S.h;
+      return { name, S, w, h, foot: (S.body[1] - S.body[0]) * w + 3 };
+    });
+    const sum = dims.reduce((a, d) => a + d.foot, 0), p = (2 * Math.PI * R * 0.95) / sum, gap = (2 * Math.PI * R * 0.05) / dims.length;
+    let at = 0;
+    dims.forEach(({ name, S, w, h, foot }, i) => {
+      const bw = w * p, bh = h * p, f = foot * p, mid = ((S.body[0] + S.body[1]) / 2 - S.ax) * bw;
+      if (i) at += f / 2;
+      const a = ((at - mid) / R) * (180 / Math.PI);
+      at += f / 2 + gap;
       const slot = document.createElement("i");
       slot.className = "pl-slot";
-      slot.style.transform = `rotate(${a}deg)`;
+      slot.style.transform = `rotate(${a.toFixed(3)}deg)`;
       const im = new Image();
-      im.className = "pl-b" + (label ? "" : " prop");
-      im.alt = label || "";
+      im.className = "pl-b" + (S.label ? "" : " prop");
+      im.alt = S.label || "";
       im.draggable = false;
-      im.src = name === "oldwall" ? oldWallArt() : `/assets/map/${name}.webp`;
-      if (label) im.dataset.name = label;
+      im.decoding = "async";
+      im.src = `/assets/planet/${name}.webp`;
+      if (S.label) im.dataset.name = S.label;
       if (name === "oldwall") im.dataset.old = "1";
-      const sink = Math.max(2, R * 0.012);
-      Object.assign(im.style, { left: -bw / 2 + "px", top: -R + sink - h * K + "px", width: bw + "px", height: h * K + "px" });
+      Object.assign(im.style, { left: (-S.ax * bw).toFixed(1) + "px", top: (-R + 0.8 * p - S.ay * bh).toFixed(1) + "px", width: bw.toFixed(1) + "px", height: bh.toFixed(1) + "px" });
       slot.append(im);
       town.append(slot);
     });
@@ -411,6 +418,7 @@ export function createPlanet(root) {
   function enterWall() {
     if (mode !== "planet") return;
     mode = "fly";
+    orb.show(false);
     root.classList.add("is-wall");
     hint.classList.add("gone");
     tag.classList.remove("on");
@@ -435,7 +443,7 @@ export function createPlanet(root) {
     const out = () => {
       clip(false);
       root.classList.remove("is-wall");
-      fly({ ...home }, 720, easeInOut, () => { mode = "planet"; lod(); idleT = performance.now() + 4000; wake(); });
+      fly({ ...home }, 720, easeInOut, () => { mode = "planet"; lod(); idleT = performance.now() + 4000; placeOrb(); orb.refresh(); orb.show(true); wake(); });
     };
     if (C.z > zWall * 1.02 || Math.hypot(C.x, C.y) > 1) fly({ x: 0, y: 0, z: zWall }, 380, easeInOut, () => setTimeout(out, calm ? 0 : 60));
     else setTimeout(out, calm ? 0 : 160);
@@ -503,6 +511,7 @@ export function createPlanet(root) {
     }
     if (mode !== "planet") return;
     idleT = performance.now() + 6000;
+    if (orb.shape !== "flat") { const w = wallScreen(); if (Math.hypot(e.clientX - w.x, e.clientY - w.y) <= w.r) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, orb: true, moved: false }; try { root.setPointerCapture(e.pointerId); } catch (err) {} return; } }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, a0: angleAt(e), th0: theta, moved: false, last: [performance.now(), theta], v: 0 };
     spin = 0;
     try { root.setPointerCapture(e.pointerId); } catch (err) {}
@@ -530,6 +539,12 @@ export function createPlanet(root) {
       return;
     }
     if (!drag || e.pointerId !== drag.id) { hover(e); return; }
+    if (drag.orb) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) { drag.moved = true; hint.classList.add("gone"); }
+      if (drag.moved) orb.drag(e.clientX - drag.lx, e.clientY - drag.ly, wallScreen().r);
+      drag.lx = e.clientX; drag.ly = e.clientY;
+      return;
+    }
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; tag.classList.remove("on"); hint.classList.add("gone"); }
     if (!drag.moved) return;
     let da = angleAt(e) - drag.a0;
@@ -548,6 +563,7 @@ export function createPlanet(root) {
     if (d.paint) { api.up(e.type === "pointercancel"); painting = false; wake(); return; }
     if (mode === "wall") { if (d.out && !d.moved && e.type === "pointerup" && !e.target.closest(".rg-b, .rg-hue") && !onBand(e)) leaveWall(); return; }
     if (mode !== "planet") return;
+    if (d.orb) { if (d.moved) orb.release(); else if (e.type === "pointerup") enterWall(); return; }
     if (d.moved) { spin = Math.max(-0.006, Math.min(0.006, d.v)); idleT = performance.now() + 5000; wake(); return; }
     if (e.type !== "pointerup") return;
     const b = e.target.closest && e.target.closest(".pl-b");
@@ -611,6 +627,10 @@ export function createPlanet(root) {
   addEventListener("resize", () => { layout(); lodSoon(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
   layout();
+  let saved = "flat";
+  try { saved = localStorage.getItem("gl-planet-shape") || "flat"; } catch (e) {}
+  setShape(saved);
+  setTimeout(() => orb.refresh(), 1500);
   wake();
   window.gzPlanet = { enter: enterWall, leave: leaveWall, mode: () => mode, cam: () => ({ ...C, zWall }), api, spin(v) { theta = v; apply(); } };
   return window.gzPlanet;
