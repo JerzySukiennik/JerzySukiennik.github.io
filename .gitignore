@@ -3,3 +3,4 @@
 node_modules/
 .shots/
 tools/node_modules/
+database-debug.log
