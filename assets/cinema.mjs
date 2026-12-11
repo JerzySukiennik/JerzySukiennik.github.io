@@ -128,7 +128,7 @@ export function createCinema(world) {
       g = geo;
       const b = g.places.cinema;
       Object.assign(screen.style, { left: b.x + SCREEN.x * b.w + "px", top: b.y + SCREEN.y * b.h + "px", width: SCREEN.w * b.w + "px", height: SCREEN.h * b.h + "px" });
-      dispatchEvent(new CustomEvent("gz:hub", { detail: { key: "cinema", on: true, pull: 0.1, seats: SEATS.map((x) => [b.x + x * b.w, b.y + b.h + Math.max(8, 10 * g.s)]) } }));
+      dispatchEvent(new CustomEvent("gz:hub", { detail: { key: "cinema", on: true, pull: 0.1, seats: g.cinemaSeats || SEATS.map((x) => [b.x + x * b.w, b.y + b.h + Math.max(8, 10 * g.s)]) } }));
       run();
     },
   };

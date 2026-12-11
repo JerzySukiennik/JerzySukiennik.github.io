@@ -36,6 +36,7 @@ const EARN = {
   pet: { r: 1, cap: 4, n: "petted an animal" },
   camp: { r: 2, cap: 1, n: "sat by the campfire" },
   film: { r: 2, cap: 1, n: "watched a film at the cinema" },
+  drop: { r: 5, cap: 1, n: "opened the parachute crate" },
   print: { r: 4, cap: 1, n: "printed a figure", server: true },
 };
 const COUNT_ONLY = { trade: 300, ride: 50, art: 6, clawbuy: 10, harvest: 6, pack: 80 };

@@ -178,6 +178,7 @@ function trip(g) {
   g.spurs = [down];
 }
 
+export function finishGeo(g) { return finish(g); }
 function finish(g) {
   const F = g.mural.sprite === "wallS" ? FACE_S : FACE;
   g.short = g.mural.sprite === "wallS";

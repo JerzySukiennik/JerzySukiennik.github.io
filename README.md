@@ -37,6 +37,8 @@ Home has four doors: `/rockets/`, `/printing/`, `/games/`, `/software/`. A proje
 
 ## Sound
 
+The tower radio (`assets/radio/`) plays "Chiptune Adventures" by Juhani Junkala, CC0, https://opengameart.org/content/4-chiptunes-adventure, converted to MP3 with ffmpeg.
+
 `assets/sfx/rain.mp3` (the rain you get by clicking a cloud) is "Rain on window" by ckjzam, CC0 1.0, https://freesound.org/people/ckjzam/sounds/457153/, trimmed to a 24 s loop and loudness-normalised with ffmpeg.
 
 The Card Kiosk (`assets/sfx/cards/`) uses only CC0 1.0 recordings from freesound.org, cut and peak-normalised with ffmpeg:

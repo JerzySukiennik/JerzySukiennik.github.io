@@ -6,10 +6,17 @@ import { createMural, paintOp, wallSpace } from "/assets/mural.mjs";
 import { wallFace } from "/assets/map.mjs";
 import { createDock } from "/assets/dock.mjs";
 import { SPR } from "/assets/tower-sprites.mjs";
+import { art } from "/assets/tower-art.mjs";
+import { createCards } from "/assets/tower-desk.mjs";
+import { createPlot } from "/assets/tower-plot.mjs";
+import { createBlog } from "/assets/blog.mjs";
+import { createTowerLife } from "/assets/tower-life.mjs";
+import { DB, PLOT } from "/assets/folks.mjs";
+import { icon } from "/assets/views.mjs";
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(location.hostname);
 const TOP = 2077, WY = 323, LOW = -277, UX0 = 200, UX1 = 800, TU = 125, Y0 = -TOP, ROWS = Math.ceil((WY - Y0) / TU), HOST = 6 / 1.15, ZMAX = 10;
-const WS = 0.5, WX0 = 650, SW = 1800, ST = -1500, SB = 210;
+const WS = 0.5, WX0 = 650, SW = 2640, HOME = 1800, HX = 900, ST = -1500, SB = 210;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TOUCH = matchMedia("(pointer: coarse)").matches;
 const inside = (x, y) => y <= WY && ((y >= LOW && x >= 0 && x <= 1000) || (y >= Y0 && y < LOW && x >= UX0 && x <= UX1));
@@ -20,39 +27,42 @@ const FX0 = sx(0), FX1 = sx(1000), FU0 = sx(UX0), FU1 = sx(UX1), FLOW = sy(LOW),
 
 const SCENE = [
   ["skyline", 300, 0, 190, "far"], ["skyline-b", 1350, 0, 170, "far"], ["skyline", 1900, 0, 160, "far"], ["skyline-b", -150, 0, 150, "far"],
+  ["skyline-b", 2450, 0, 180, "far"], ["trees", 2150, 2, 130, "far"], ["pines", 2600, 2, 110, "far"],
   ["trees", 70, 2, 150, "far"], ["bank", 560, 2, 110, "far"], ["pines", 1745, 2, 120, "far"], ["factory", 240, 4, 150, "far"], ["trees", 1180, 2, 120, "far"],
-  ["reviews", 95, 2, 96, "", { name: "Reviews", go: "reviews" }],
-  ["garden", 225, 6, 70, "", { name: "Garden" }], ["sign-garden", 168, 4, 34, ""],
+  ["reviews", 95, 2, 96, "", { name: "Reviews", open: "reviews" }],
+  ["garden", 230, 6, 70, ""], ["sign-garden", 160, 4, 34, ""],
   ["arcade", 400, 4, 250, "", { name: "Arcade", href: "/games/" }],
-  ["lamp", 505, 2, 74, ""], ["mailbox", 548, 4, 36, "", { name: "Mailbox, guestbook", go: "guestbook" }], ["sign-mailbox", 600, 6, 40, "", { name: "Mailbox, guestbook", go: "guestbook" }],
+  ["lamp", 493, 2, 74, ""], ["mailbox", 526, 4, 36, "", { name: "Mailbox, guestbook", open: "guestbook" }], ["sign-mailbox", 566, 6, 40, "", { name: "Mailbox, guestbook", open: "guestbook" }],
   ["scaf-a", 600, 0, 296, "back"],
   ["lab", 560, FLOW, 150, "", { name: "Lab", href: "/software/" }],
   ["workshop", 1300, 4, 112, "", { name: "Workshop", href: "/printing/" }],
-  ["launch", 1590, 6, 560, "", { name: "Launch pad", href: "/rockets/" }],
+  ["launch", 1590, 6, 560, ""],
   ["windsock", 1782, 2, 60, ""],
   ["control", 1445, 6, 84, "", { name: "Launch control", go: "launch" }],
-  ["lamp-b", 1165, 2, 80, ""],
+  ["lamp-b", 1165, 2, 80, ""], ["lamp", 1830, 2, 74, ""], ["lamp-b", 2205, 2, 80, ""], ["trees", 2560, 4, 112, ""],
   ["wtower", 880, FTOP - 6, 118, ""], ["mast-b", 1010, FTOP - 6, 160, ""], ["chimney", 785, FTOP - 6, 38, ""], ["dish-b", 955, FTOP - 6, 34, ""],
   ["balcony", 700, -640, 52, ""], ["balcony", 1100, -900, 52, ""], ["balcony", 700, -1060, 52, ""],
-  ["sit-a", 690, -652, 40, ""], ["binoc", 1110, -912, 42, ""], ["wave-b", 712, -1072, 42, ""],
+  ["sit-a", 690, -652, 40, ""], ["wave-b", 712, -1072, 42, ""],
   ["sci-c", 655, FLOW - 4, 42, ""], ["bot-b", 470, FLOW - 4, 36, ""],
-  ["walker", 300, 6, 42, "", { walk: [260, 520, 26] }], ["dog", 250, 6, 26, "", { walk: [120, 330, 20] }],
+  ["walker", 300, 6, 42, "", { walk: [250, 480, 26] }],
   ["worker-a", 1210, 6, 44, ""], ["kid-b", 1390, 6, 40, "", { walk: [1180, 1400, 16] }],
-  ["dock", 470, 92, 110, "front"], ["fisher", 505, 46, 50, "front"],
-  ["sign-fishing", 380, 40, 38, "front", { name: "Fishing" }],
-  ["boat", 1520, 132, 46, "front"], ["buoy", 1700, 150, 48, "front"],
-  ["reeds-b", 30, 66, 40, "front"], ["reeds-c", 1250, 66, 36, "front"], ["reeds", 900, 66, 34, "front"],
+  ["dock", 470, 92, 110, "low"], ["fisher", 530, 42, 46, "low"],
+  ["sign-fishing", 356, 40, 38, "front", { name: "Fishing", fish: 1 }],
+  ["boat", 1520, 132, 46, "low"], ["buoy", 1700, 150, 48, "low"], ["boat", 2300, 150, 40, "low"],
+  ["reeds-b", 30, 66, 40, "front"], ["reeds-c", 1250, 66, 36, "front"], ["reeds", 900, 66, 34, "front"], ["reeds-b", 2050, 66, 36, "front"],
   ["fence", 1060, 34, 30, "front"], ["rail", 760, 34, 26, "front"],
 ];
+const ARTS = [["sign34", 624, 6, 40, "about", "Gzowo 34, about us"], ["dome", 1112, -906, 70, "starnet", "StarNet, find a game"], ["cinema", 1960, 6, 150],
+  ["exchange", 2140, 6, 100, "exchange", "Gzowo Exchange"], ["kiosk", 2272, 6, 90], ["booth", 2378, 6, 96], ["claw", 2462, 6, 72]];
 const FLYERS = [
   ["cloud-a", -380, 90, 0.9, 1], ["cloud-c", -720, 130, 0.8, -1], ["cloud-f", -1040, 160, 0.9, 1], ["cloud-b", -1300, 70, 0.7, 1], ["cloud-d", -560, 110, 0.75, -1], ["cloud-e", -1420, 130, 0.6, -1],
-  ["blimp", -820, 110, 0.32, 1, { name: "Gzowo Labs" }], ["news", -1120, 105, 0.26, -1, { name: "News", go: "news" }],
+  ["blimp", -820, 110, 0.32, 1, { name: "Gzowo Labs, about us", open: "about" }], ["news", -1120, 105, 0.26, -1, { name: "News, read the Gzowo Times", go: "news" }],
   ["plane", -520, 70, 3.2, 1, { gap: 34 }], ["birds", -300, 26, 1.4, -1, { gap: 18 }], ["heli", -760, 48, 1.6, -1, { gap: 46 }],
 ];
 const RIVER = [["kayak-a", 120, 40, 22], ["kayak-d", 160, 40, 30], ["kayak-b", 100, 40, 26], ["duck-a", 148, 26, 0], ["duck-b", 176, 26, 0], ["duck-c", 112, 24, 0]];
-const STOPS = [["Rooftop", FTOP - 40], ["The Wall", (FTOP + FLOW) / 2 + 60], ["Lab", FLOW - 60], ["Arcade", -130], ["River Narew", 120]];
-const NAV = [["wall", "Spray Wall", "🎨"], ["launch", "Rockets", "🚀"], ["arcade", "Arcade", "🕹️"], ["guestbook", "Guestbook", "📜"], ["river", "Kayaks", "🛶"], ["reviews", "Reviews", "⭐"]];
-const SPOTS = { launch: [1590, -260], arcade: [400, -130], guestbook: [570, -60], river: [600, 110], reviews: [120, -60], news: [900, -1100], wall: [900, -600] };
+const STOPS = [["Rooftop", FTOP - 40], ["StarNet", -880], ["The Wall", (FTOP + FLOW) / 2 + 60], ["Lab", FLOW - 60], ["Arcade", -130], ["River Narew", 120]];
+const NAV = [["wall", "Spray Wall", "🎨"], ["launch", "Rockets", "🚀"], ["arcade", "Arcade", "🕹️"], ["street", "Gzowo St", "🎬"], ["guestbook", "Guestbook", "📜"], ["river", "Kayaks", "🛶"], ["reviews", "Reviews", "⭐"]];
+const SPOTS = { launch: [1590, -260], arcade: [400, -130], guestbook: [570, -60], river: [600, 110], reviews: [120, -60], news: [900, -1100], wall: [900, -600], street: [2200, -90] };
 const PALETTE = ["#111111", "#e5352b", "#f28a1d", "#f5c518", "#33a852", "#18a99a", "#2f7de1", "#7d4cdb", "#c543c9", "#f27ab0", "#ffffff"];
 
 const hash = (a, b = 0, c = 0) => {
@@ -67,35 +77,40 @@ export function createTower(root) {
   root.innerHTML = `<div class="tw-sky" aria-hidden="true"></div>
 <div class="tw-view"><div class="tw-cam">
   <canvas class="tw-stars" aria-hidden="true"></canvas>
-  <div class="tw-far"></div><div class="tw-air"></div><div class="tw-back"></div>
+  <div class="tw-far"></div><div class="tw-far-lit tw-lit"></div><div class="tw-air"></div><div class="tw-back"></div>
   <canvas class="tw-trim" aria-hidden="true"></canvas>
   <div class="tw-wall" role="button" tabindex="0" aria-label="The tower wall, click to paint"><canvas class="tw-bricks" aria-hidden="true"></canvas><div class="tw-tiles"></div></div>
   <div class="tw-mid"></div>
   <canvas class="tw-ground" aria-hidden="true"></canvas><div class="tw-river"><div class="tw-water"></div></div>
+  <div class="tw-low"></div><div class="tw-plot"><nav class="spots" aria-label="Places by the tower"></nav></div>
   <div class="tw-front"></div>
 </div></div>
 <canvas class="tw-ov" aria-hidden="true"></canvas><div class="tw-who" aria-hidden="true"></div><i class="tw-brush" hidden></i><span class="tw-tag" aria-hidden="true"></span>
 <header class="tw-top"><a class="tw-logo" href="/tower/" aria-label="gzowo labs"><img src="/assets/gzowo-labs-logo-white.svg" alt="gzowo labs"></a><span class="sp"></span>
-  <nav class="tw-nav" aria-label="Places">${NAV.map(([k, n, e]) => `<button type="button" data-nav="${k}"><span aria-hidden="true">${e}</span>${n}</button>`).join("")}<a href="/old-wall/">The old wall</a></nav></header>
+  <nav class="tw-nav" aria-label="Places">${NAV.map(([k, n, e]) => `<button type="button" data-nav="${k}"><span aria-hidden="true">${e}</span>${n}</button>`).join("")}</nav></header>
 <div class="tw-lift" aria-label="Height"><button type="button" class="tw-up" data-step="-1" aria-label="Up"></button><div class="tw-track"><i class="tw-knob"></i></div><button type="button" class="tw-dn" data-step="1" aria-label="Down"></button>
   <div class="tw-stops">${STOPS.map(([n, y], i) => `<button type="button" data-stop="${i}">${n}</button>`).join("")}</div></div>
 <div class="tw-bar"><p class="tw-hint"><span aria-hidden="true">↕</span> Drag to ride up and down <i>•</i> Click anything <i>•</i> Spray the Wall!</p>
-  <div class="tw-pal">${PALETTE.map((c) => `<button type="button" data-paint="${c}" style="background:${c}" aria-label="Paint with ${c}"></button>`).join("")}</div></div>
+  <div class="tw-pal">${PALETTE.map((c) => `<button type="button" data-paint="${c}" style="background:${c}" aria-label="Paint with ${c}"></button>`).join("")}</div>
+  <button class="tw-chip tw-snap" type="button" data-snap aria-label="Take a postcard of the tower"><span aria-hidden="true">📷</span>Postcard</button>
+  <div class="tw-radio" data-radio></div>
+  <button class="tw-coins tray-w" type="button" data-wallet title="Your wallet">${icon("cone", 20)}<span data-szy>Wallet</span></button></div>
 <div class="tw-bubble" data-bubble hidden><b>Launch control</b><span>press START</span><button type="button" data-start>START</button></div>`;
   const $ = (s) => root.querySelector(s);
-  const camEl = $(".tw-cam"), far = $(".tw-far"), air = $(".tw-air"), back = $(".tw-back"), mid = $(".tw-mid"), front = $(".tw-front"), wall = $(".tw-wall"), bricks = $(".tw-bricks"), tilesEl = $(".tw-tiles");
+  const camEl = $(".tw-cam"), far = $(".tw-far"), air = $(".tw-air"), back = $(".tw-back"), mid = $(".tw-mid"), front = $(".tw-front"), low = $(".tw-low"), plot = $(".tw-plot"), farLit = $(".tw-far-lit"), wall = $(".tw-wall"), bricks = $(".tw-bricks"), tilesEl = $(".tw-tiles");
   const trim = $(".tw-trim"), ground = $(".tw-ground"), river = $(".tw-river"), stars = $(".tw-stars"), sky = $(".tw-sky");
   const ov = $(".tw-ov"), whoEl = $(".tw-who"), brush = $(".tw-brush"), tag = $(".tw-tag"), knob = $(".tw-knob"), track = $(".tw-track"), bubble = $("[data-bubble]");
 
   let yHome = 0, W = 1, H = 1, dpr = 1, z0 = 1, zWall = 2, port = false, mode = "look", anim = null, raf = 0, aimPt = null, painting = false, lodT = 0;
-  const C = { x: SW / 2, y: 0, z: 1 }, V = { x: 0, y: 0 };
+  const C = { x: HX, y: 0, z: 1 }, V = { x: 0, y: 0 };
   const base = [], detail = new Map(), jobs = new Set();
-  let rBase = 1, ovKey = "", ovCam = "", rocket = null, launching = false;
+  let rBase = 1, ovKey = "", ovCam = "", rocket = null, launching = false, painted = false, launches = null;
+  const boxes = new Map(), arts = {};
 
   const holder = document.createElement("div");
   const core = createMural(holder, { headless: true, onExit() {} });
   const api = core.attach({ aim: () => aimPt, pick() {}, sync() { dock.sync(); }, roll(q) { dock.roll(q); } });
-  const dock = createDock(root, api, { zoom: (f) => zoomAt(f, W / 2, H / 2, true), exit: leaveWall });
+  const dock = createDock(root, api, { zoom: (f) => zoomAt(f, W / 2, H / 2, true), exit: leaveWall, center: () => { const r = root.getBoundingClientRect(); setAim({ clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.42 }); } });
 
   const toWorld = (x, y) => [C.x + (x - W / 2) / C.z, C.y + (y - H / 2) / C.z];
   const toScreen = (x, y) => [W / 2 + (x - C.x) * C.z, H / 2 + (y - C.y) * C.z];
@@ -111,18 +126,35 @@ export function createTower(root) {
       const [w0, h0] = SPR[name], w1 = (h * w0) / h0, im = sprite(name, w1, h, o);
       im.style.left = (cx - w1 / 2).toFixed(1) + "px";
       im.style.top = (by - h).toFixed(1) + "px";
+      if (!boxes.has(name)) boxes.set(name, { x: cx - w1 / 2, y: by - h, w: w1, h });
       if (o.walk && !calm) walker(im, o.walk, w1);
-      (layer === "far" ? far : layer === "back" ? back : layer === "front" ? front : mid).append(im);
+      (layer === "far" ? far : layer === "back" ? back : layer === "front" ? front : layer === "low" ? low : mid).append(im);
       if (name === "launch") rocketOn(im);
+    });
+    ARTS.forEach(([name, cx, by, h, open, label]) => {
+      const a = art(name, h), box = { x: cx - a.w / 2, y: by - h, w: a.w, h, px: a.px, k: h / 100 };
+      arts[name] = box;
+      if (!open) return;
+      Object.assign(a.im.style, { left: box.x.toFixed(1) + "px", top: box.y.toFixed(1) + "px" });
+      a.im.classList.add("is-hot");
+      a.im.alt = label;
+      a.im.dataset.name = label;
+      a.im.dataset[open === "exchange" ? "exchange" : "open"] = open === "exchange" ? "1" : open;
+      mid.append(a.im);
     });
     FLYERS.forEach(([name, y, h, speed, dir, o = {}]) => {
       const [w0, h0] = SPR[name], w1 = (h * w0) / h0, im = sprite(name, w1, h, o), span = SW + 1200, dur = span / (speed * 16);
-      im.style.top = y - h / 2 + "px";
-      im.style.left = (dir > 0 ? -600 : SW + 600 - w1) + "px";
+      const fl = document.createElement("div");
+      fl.className = "tw-fly";
+      fl.dataset.fly = name;
+      fl.dataset.dir = dir;
+      Object.assign(fl.style, { top: y - h / 2 + "px", left: (dir > 0 ? -600 : SW + 600 - w1) + "px", width: w1 + "px", height: h + "px" });
+      im.style.left = im.style.top = "0";
       if (dir < 0 && /blimp|news|plane|heli/.test(name) === false) im.style.transform = "scaleX(-1)";
-      if (!calm) im.animate([{ transform: `translateX(0)${dir < 0 && name === "heli" ? " scaleX(1)" : ""}` }, { transform: `translateX(${dir * span}px)` }], { duration: dur * 1000 * (o.gap ? 1 : 1), delay: -hash(name.length, y) * dur * 1000 + (o.gap ? 0 : 0), iterations: Infinity, easing: "linear" });
-      else im.style.left = 200 + hash(y) * (SW - 400) + "px";
-      air.append(im);
+      fl.append(im);
+      if (!calm) fl.animate([{ transform: "translateX(0)" }, { transform: `translateX(${dir * span}px)` }], { duration: dur * 1000, delay: -hash(name.length, y) * dur * 1000, iterations: Infinity, easing: "linear" });
+      else fl.style.left = 200 + hash(y) * (SW - 400) + "px";
+      air.append(fl);
     });
     RIVER.forEach(([name, y, h, speed], i) => {
       const [w0, h0] = SPR[name], w1 = (h * w0) / h0, im = sprite(name, w1, h, {});
@@ -146,6 +178,7 @@ export function createTower(root) {
     if (o.name) im.dataset.name = o.name;
     if (o.href) im.dataset.href = o.href;
     if (o.go) im.dataset.go = o.go;
+    if (o.open) im.dataset.open = o.open;
     return im;
   }
   function walker(im, [a, b, speed], w) {
@@ -241,17 +274,22 @@ export function createTower(root) {
   }
 
   function rocketOn(pad) {
-    const [rw0, rh0] = SPR.rocket, h = 430, w = (h * rw0) / rh0, im = sprite("rocket", w, h, { name: "GSP rocket", href: "/rockets/" });
+    const [rw0, rh0] = SPR.rocket, h = 430, w = (h * rw0) / rh0, im = sprite("rocket", w, h, { name: "GSP rocket, press START", go: "launch" });
     const cx = 1668, by = -66;
     im.style.left = cx - w / 2 + "px"; im.style.top = by - h + "px";
     im.classList.add("tw-rocket");
     back.append(im);
     rocket = { im, w, h, cx, by };
   }
+  const bubbleIdle = () => { bubble.querySelector("span").textContent = launches === null ? "press START" : `${launches} ${launches === 1 ? "launch" : "launches"}, press START`; };
+  fetch(`${DB}/${PLOT}/launches.json`).then((r) => r.json()).then((n) => { launches = typeof n === "number" ? n : 0; if (!launching) bubbleIdle(); }).catch(() => {});
   function launch() {
     if (launching || !rocket) return;
     launching = true;
     bubble.querySelector("span").textContent = "Lift off!";
+    dispatchEvent(new CustomEvent("gz:launch"));
+    fetch(`${DB}/${PLOT}.json`, { method: "PATCH", body: JSON.stringify({ launches: { ".sv": { increment: 1 } } }) })
+      .then((r) => r.json()).then((o) => { if (o && typeof o.launches === "number") launches = o.launches; }).catch(() => {});
     const { im } = rocket, [fw, fh] = SPR["rocket-fire"], h2 = (rocket.h * fh) / (SPR.rocket[1] * 0.84), w2 = (h2 * fw) / fh;
     im.src = "/assets/tower/rocket-fire.webp";
     Object.assign(im.style, { width: w2 + "px", height: h2 + "px", left: rocket.cx - w2 / 2 + "px", top: rocket.by - h2 + h2 * 0.16 + "px" });
@@ -265,14 +303,14 @@ export function createTower(root) {
       back.append(chute);
       const kf = [{ translate: "0 -1900px" }, { translate: "0 0" }], opt = { duration: calm ? 10 : 9000, easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" };
       im.animate(kf, opt);
-      chute.animate(kf, opt).onfinish = () => { chute.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: "forwards" }).onfinish = () => chute.remove(); im.getAnimations().forEach((a) => a.cancel()); launching = false; bubble.querySelector("span").textContent = "press START"; };
+      chute.animate(kf, opt).onfinish = () => { chute.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: "forwards" }).onfinish = () => chute.remove(); im.getAnimations().forEach((a) => a.cancel()); launching = false; bubbleIdle(); dispatchEvent(new CustomEvent("gz:landed")); };
     };
   }
 
   function layout() {
     W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
     port = H > W * 1.1;
-    z0 = port ? W / 640 : Math.max(0.55, Math.min(1.15, W / SW));
+    z0 = port ? W / 640 : Math.max(0.55, Math.min(1.15, W / HOME));
     zWall = port ? (W - 16) / (FX1 - FX0 + 30) : Math.min((W - 220) / (FX1 - FX0 + 40), (H - 150) / 420);
     yHome = SB - H / 2 / z0;
     if (mode === "look") C.z = z0;
@@ -295,7 +333,7 @@ export function createTower(root) {
 
   function apply() {
     camEl.style.transform = `translate(${(W / 2 - C.x * C.z).toFixed(2)}px,${(H / 2 - C.y * C.z).toFixed(2)}px) scale(${C.z.toFixed(4)})`;
-    far.style.transform = `translateY(${((C.y - yHome) * 0.4).toFixed(1)}px)`;
+    far.style.transform = farLit.style.transform = `translateY(${((C.y - yHome) * 0.4).toFixed(1)}px)`;
     const t = Math.max(0, Math.min(1, (C.y - (ST + 400)) / (SB - 300 - ST - 400)));
     sky.style.setProperty("--t", t.toFixed(3));
     const [, , c, d] = bounds(), q = c > d ? 0.5 : (C.y - c) / (d - c);
@@ -477,6 +515,9 @@ export function createTower(root) {
 
   function enterWall(at) {
     if (mode !== "look") return;
+    painted = false;
+    life && life.pause(true);
+    plotApi && plotApi.pause(true);
     const [x, y] = at || [C.x, C.y];
     mode = "fly";
     root.classList.add("is-wall");
@@ -488,6 +529,9 @@ export function createTower(root) {
     if (painting) { api.up(true); painting = false; }
     dock.hide();
     api.leave();
+    life && life.pause(false);
+    plotApi && plotApi.pause(false);
+    if (painted) setTimeout(() => dispatchEvent(new CustomEvent("gz:painted")), 900);
     brush.hidden = true;
     marks.forEach((m) => m.remove()); marks.clear();
     ov.width = ov.height = 1;
@@ -551,6 +595,7 @@ export function createTower(root) {
         setAim(e);
         api.down();
         painting = api.painting() || api.busy();
+        if (painting) painted = true;
         drag = { id: e.pointerId, paint: true };
         wake();
         return;
@@ -558,7 +603,6 @@ export function createTower(root) {
     }
     if (mode === "fly") return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, last: performance.now(), vx: 0, vy: 0 };
-    try { root.setPointerCapture(e.pointerId); } catch (err) {}
   });
   root.addEventListener("pointermove", (e) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
@@ -581,7 +625,11 @@ export function createTower(root) {
       else hover(e);
       return;
     }
-    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; tag.classList.remove("on"); root.classList.add("is-dragging"); }
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
+      drag.moved = true; tag.classList.remove("on"); root.classList.add("is-dragging");
+      try { root.setPointerCapture(e.pointerId); } catch (err) {}
+      eat = true;
+    }
     if (!drag.moved) return;
     const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly, now = performance.now(), dt = Math.max(1, now - drag.last);
     drag.vx = drag.vx * 0.6 + (-dx / dt) * 0.4; drag.vy = drag.vy * 0.6 + (-dy / dt) * 0.4;
@@ -599,18 +647,22 @@ export function createTower(root) {
     if (d.moved) { if (performance.now() - d.last < 90) { V.x = d.vx * C.z; V.y = d.vy * C.z; wake(); } return; }
     if (e.type !== "pointerup") return;
     if (mode === "wall") { leaveWall(); return; }
-    const s = e.target.closest && e.target.closest(".tw-s.is-hot");
-    if (s) { act(s); return; }
+    if (e.target.closest && e.target.closest(".tw-s.is-hot, .tw-plot *, .tw-low *, [data-hot]")) return;
     if (onWall(e)) enterWall(toWorld(e.clientX, e.clientY));
   };
+  let eat = false;
+  root.addEventListener("click", (e) => { if (eat) { eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  root.addEventListener("pointerdown", () => { eat = false; }, true);
   root.addEventListener("pointerup", up);
   root.addEventListener("pointercancel", up);
   root.addEventListener("pointerleave", () => { brush.hidden = true; });
 
   function act(s) {
-    if (s.dataset.href) { location.href = s.dataset.href; return; }
+    if (s.dataset.href) { cards.route(s.dataset.href); return; }
     const g = s.dataset.go;
     if (g === "launch") { launch(); return; }
+    if (g === "news") { setTimeout(() => blog.open(), 0); return; }
+    if (s.dataset.fish) { const d = plot.querySelector(".spot-dock"); if (d) d.click(); return; }
     if (g && SPOTS[g]) goTo(SPOTS[g][1], SPOTS[g][0]);
   }
   function hover(e) {
@@ -640,10 +692,13 @@ export function createTower(root) {
   }, { passive: false });
 
   root.addEventListener("click", (e) => {
-    const n = e.target.closest("[data-nav]");
+    const hot = e.target.closest(".tw-s.is-hot");
+    if (hot && mode === "look") { act(hot); return; }
+    const n = e.target.closest("button[data-nav]");
     if (n) {
       const k = n.dataset.nav;
       if (k === "wall") { if (mode === "look") enterWall(SPOTS.wall); return; }
+      if (k === "street" && mode === "look") { goTo(SPOTS.street[1], SPOTS.street[0]); return; }
       if (mode === "wall") leaveWall();
       setTimeout(() => goTo(SPOTS[k][1], SPOTS[k][0]), mode === "look" ? 0 : 720);
       return;
@@ -702,7 +757,18 @@ export function createTower(root) {
   layout();
   C.y = 9999; clampCam(); apply();
   wake();
-  window.gzTower = { enter: (y) => enterWall([900, y ?? -300]), leave: leaveWall, mode: () => mode, cam: () => ({ ...C, z0, zWall }), api, go: goTo, launch };
+  let ctx = null, ctxP = null;
+  const data = () => (ctx ? Promise.resolve(ctx) : ctxP || (ctxP = fetch("/assets/data.json").then((r) => r.json()).then((d) => (ctx = d))));
+  const cards = createCards({ data, onOpen() { tag.classList.remove("on"); } });
+  const blog = createBlog(document.body, { data });
+  const T = {
+    root, plot, low, mid, air, front, back, camEl, far, farLit, trim, ground, river, stars, sky, bricks, tilesEl, SW, HOME, HX, FX0, FX1, FU0, FU1, FLOW, FTOP, SPR, sprite, art: arts, data, cards, blog, calm,
+    boxOf: (n) => boxes.get(n), view: () => ({ x0: C.x - W / 2 / C.z, x1: C.x + W / 2 / C.z, y0: C.y - H / 2 / C.z, y1: C.y + H / 2 / C.z, z: C.z, W, H }),
+    toScreen, go: goTo, mode: () => mode, wake, api, launching: () => launching,
+  };
+  const plotApi = createPlot(T);
+  const life = createTowerLife(T);
+  window.gzTower = { enter: (y) => enterWall([900, y ?? -300]), leave: leaveWall, mode: () => mode, cam: () => ({ ...C, z0, zWall }), api, go: goTo, launch, T };
   return window.gzTower;
 }
 

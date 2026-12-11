@@ -220,13 +220,13 @@ export function createPets(world) {
       g = geo;
       k = Math.max(2, geo.k);
       const s = g.s, V = g.V, H = g.H, f = V / 390, P = g.places, tallZ = (x0, x1, y0, y1) => ({ x0: x0 * f, x1: x1 * f, y0: y0 * f, y1: y1 * f });
-      const zones = g.mode === "tall" ? {
+      const zones = g.petZones || (g.mode === "tall" ? {
         cat: tallZ(225, 295, 1250, 1390), dropsik: tallZ(90, 180, 2060, 2090), kropka: tallZ(500, 680, 808, 820), goat: tallZ(870, 1050, 1100, 1175),
       } : {
         cat: { x0: 0.47 * V, x1: 0.94 * V, y0: 0.63 * H, y1: 0.7 * H }, dropsik: { x0: 1.05 * V, x1: 1.34 * V, y0: 0.79 * H, y1: 0.82 * H },
         kropka: { x0: P.hangar.x + P.hangar.w * 0.18, x1: P.hangar.x + P.hangar.w * 0.82, y0: P.hangar.y + P.hangar.h + 3 * s, y1: P.hangar.y + P.hangar.h + 9 * s },
         goat: { x0: 2.73 * V, x1: 2.96 * V, y0: 0.8 * H, y1: 0.9 * H },
-      };
+      });
       night = !!(window.gzNight && window.gzNight.night);
       list.forEach((p) => {
         clearTimeout(p.t);

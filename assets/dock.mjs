@@ -2,8 +2,10 @@
    swatches, sizes, caps, undo, zoom and Done, all driven through the wall core's host api. */
 
 import { wallIcon, paintOp, SIZE_TOP } from "/assets/mural.mjs";
+import { picker, cutter } from "/assets/stencil.mjs";
+import { api as bank, ensure } from "/assets/bank.mjs";
 
-const TOOLS = [["spray", "Spray"], ["chalk", "Chalk"], ["neon", "Neon"], ["bands", "Rainbow"], ["roller", "Roller"], ["eraser", "Eraser"], ["wipe", "Wipe"], ["tape", "Tape"]];
+const TOOLS = [["spray", "Spray"], ["chalk", "Chalk"], ["neon", "Neon"], ["bands", "Rainbow"], ["roller", "Roller"], ["eraser", "Eraser"], ["wipe", "Wipe"], ["tape", "Tape"], ["stencil", "Stencils"]];
 const PAL = ["#111111", "#e5352b", "#f28a1d", "#f5c518", "#33a852", "#18a99a", "#2f7de1", "#7d4cdb", "#c543c9", "#f27ab0", "#ffffff"];
 const DOTS = [4, 6, 8, 11, 14, 18, 22, 26];
 const METAL = { chrome: "linear-gradient(160deg,#f4f6f8,#8e959e 45%,#e7eaee 60%,#6d747d)", gold: "linear-gradient(160deg,#fff2b0,#c8962a 45%,#ffe08a 60%,#9a6a12)" };
@@ -33,7 +35,19 @@ export function createDock(root, api, opts) {
   const say = document.createElement("span");
   say.className = "dk-say";
   say.setAttribute("aria-live", "polite");
-  root.append(el, say);
+  const dlg = document.createElement("div");
+  dlg.className = "dk-dlg";
+  dlg.addEventListener("pointerdown", (e) => e.stopPropagation());
+  root.append(el, say, dlg);
+  let pick = null, cut = null;
+  const place = (st) => { if (pick) pick.close(); api.set({ tool: "stencil" }); if (opts.center) opts.center(); api.stencil(st); shout(st.name || "Stencil"); sync(); };
+  function stencils() {
+    if (!pick) {
+      pick = picker(dlg, { onPick: place, onCut: () => cut.open(), onPicture: (f) => cut.picture(f), onDescribe: () => cut.describe() });
+      cut = cutter(dlg, { onSave: place, draw: (prompt) => ensure().then(() => bank("/wall/stencil", { prompt })) });
+    }
+    pick.toggle();
+  }
   const pop = el.querySelector(".dk-pop");
   let open = false, fan = "", sayT = 0, closing = 0;
 
@@ -90,7 +104,13 @@ export function createDock(root, api, opts) {
     }
     const b = e.target.closest("button");
     if (!b || !el.contains(b)) return;
-    if (b.dataset.tool) { shut(); api.set({ tool: b.dataset.tool }); shout(b.getAttribute("aria-label")); sync(); return; }
+    if (b.dataset.tool) {
+      shut();
+      const t = b.dataset.tool;
+      if (t === "stencil") { if (!api.get().sheets || api.get().tool === "stencil") stencils(); }
+      else if (pick) pick.close();
+      api.set({ tool: t }); shout(b.getAttribute("aria-label")); sync(); return;
+    }
     if (b.dataset.col) { shut(); color(b.dataset.col); return; }
     if (b.dataset.pop) { openPop(b.dataset.pop, b); return; }
     shut();
@@ -121,7 +141,7 @@ export function createDock(root, api, opts) {
     get open() { return open; },
     get fan() { return !!fan; },
     show() { clearTimeout(closing); el.hidden = false; sync(); void el.offsetWidth; open = true; el.classList.add("on"); },
-    hide() { shut(); open = false; el.classList.remove("on"); say.classList.remove("on"); clearTimeout(closing); closing = setTimeout(() => { if (!open) el.hidden = true; }, 420); },
+    hide() { shut(); if (pick) pick.close(); open = false; el.classList.remove("on"); say.classList.remove("on"); clearTimeout(closing); closing = setTimeout(() => { if (!open) el.hidden = true; }, 420); },
     shut,
     sync,
     shout,

@@ -46,7 +46,7 @@ const FLAME = pix([
 
 const LEDS = [[0.145, 0.783, 0.036, 0.033], [0.298, 0.783, 0.029, 0.029], [0.149, 0.859, 0.032, 0.029], [0.222, 0.859, 0.032, 0.029], [0.294, 0.859, 0.037, 0.029], [0.306, 0.935, 0.013, 0.014]];
 
-export { pix, PUFF, FLAME };
+export { pix, PUFF, FLAME, SKATES };
 
 export function createLife(world) {
   const root = document.createElement("div");

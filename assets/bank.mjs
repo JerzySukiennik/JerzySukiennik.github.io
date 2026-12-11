@@ -10,7 +10,7 @@ export const BANK = LOCAL.includes(location.hostname) || location.protocol === "
 const LABEL = {
   plant: "Planted a flower", fish: "Caught a fish", fishrec: "Top 10 catch", folk: "Let a folk out", board: "Pinned a card", launch: "Launched a rocket",
   paint: "Sprayed the wall", claw: "Claw machine prize", hangar: "Opened the hangar", kayak: "Took a kayak out",
-  pet: "Petted an animal", camp: "Sat by the campfire", film: "Watched a film",
+  pet: "Petted an animal", camp: "Sat by the campfire", film: "Watched a film", drop: "Opened the parachute crate",
 };
 const SHOWS = {
   fireworks: "Fireworks over the plot. Everyone on the site sees them, with your name.",
@@ -406,6 +406,7 @@ addEventListener("gz:kayak", () => earn("kayak"));
 addEventListener("gz:pet", () => earn("pet"));
 addEventListener("gz:camp-sit", () => earn("camp"));
 addEventListener("gz:film", () => earn("film"));
+addEventListener("gz:drop", () => earn("drop"));
 
 export function createBank(world) {
   const spots = world.querySelector(".spots");
