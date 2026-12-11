@@ -254,3 +254,4 @@ html.tw-dark .tw-far{filter:brightness(calc(.9 - var(--nt,0) * .55)) saturate(.6
 .dk-dlg .pt-cut-w{border-radius:10px;padding:6px}
 .tw-body .wall-flash{top:auto;bottom:112px;max-width:min(560px,calc(100vw - 24px));padding:8px 14px;border:0;border-radius:8px;background:#1c2350;color:#fff;font:600 12px/1.35 system-ui,sans-serif;letter-spacing:.02em;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 @media (max-width:760px){.tw-body .gk-rack{grid-template-columns:repeat(3,1fr);row-gap:22px}}
+.tw-nojs .win{position:relative;margin:12px auto;left:auto;top:auto}

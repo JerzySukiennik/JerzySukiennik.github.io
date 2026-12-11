@@ -180,20 +180,26 @@ ${importmap()}
 `;
 }
 
-function towerPage() {
-  const title = "The Tower | " + S.titleSuffix;
-  const description = "Gzowo Labs as one tall brick tower by the river Narew: everyone paints its wall together, rockets launch next door.";
-  const path = "/tower/";
+function towerPage(route, { title, description, url, image }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16204a">
-<meta name="robots" content="noindex">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${esc(SITE + path)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(S.titleSuffix)}">
+<meta property="og:url" content="${esc(url)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="${esc(image)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(image)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css?v=${ver("assets/site.css")}">
 <link rel="stylesheet" href="/assets/tower.css?v=${ver("assets/tower.css")}">
@@ -205,7 +211,7 @@ ${reviewsWin()}
 ${guestbookWin()}
 ${S.chatUrl ? guideWin() : ""}
 </div>
-<noscript><p class="nojs">This page needs JavaScript. <a href="/">Back to Gzowo Labs</a></p></noscript>
+<noscript><div class="tw-nojs">${win(routeWindow(ctx, route))}</div><p class="nojs">The Tower needs JavaScript. Everything is still here: ${SECTIONS.map((k) => `<a href="/${k}/">${esc(SEC[k].label)}</a>`).join(" | ")} | <a href="mailto:${esc(S.email)}">E-mail</a></p></noscript>
 ${importmap()}
 <script type="module" src="/assets/tower.mjs?v=${ver("assets/tower.mjs")}"></script>
 <script src="/assets/reviews.js?v=${ver("assets/reviews.js")}" defer></script>
@@ -223,24 +229,24 @@ rmSync(pagesDir, { recursive: true, force: true });
 for (const key of SECTIONS) rmSync(join(root, key), { recursive: true, force: true });
 
 const homeImage = `${SITE}/${projects[0]?.image || "assets/og.png"}`;
-writeFileSync(join(root, "index.html"), page("/", { title: S.homeTitle, description: S.tagline, url: SITE + "/", image: homeImage }));
+writeFileSync(join(root, "index.html"), towerPage("/", { title: S.homeTitle, description: S.tagline, url: SITE + "/", image: homeImage }));
 
 for (const key of SECTIONS) {
   const list = projects.filter((p) => sectionOf(p) === key);
   const image = key === "rockets" ? R.fleet[0].image : `${SITE}/${list[0]?.image || "assets/og.png"}`;
   const description = key === "rockets" ? R.lead : SEC[key].note;
   mkdirSync(join(root, key), { recursive: true });
-  writeFileSync(join(root, key, "index.html"), page(`/${key}/`, { title: `${SEC[key].title} | ${S.titleSuffix}`, description, url: `${SITE}/${key}/`, image }));
+  writeFileSync(join(root, key, "index.html"), towerPage(`/${key}/`, { title: `${SEC[key].title} | ${S.titleSuffix}`, description, url: `${SITE}/${key}/`, image }));
 }
 
 mkdirSync(join(root, "wall"), { recursive: true });
 writeFileSync(join(root, "wall", "index.html"), wallPage());
 mkdirSync(join(root, "tower"), { recursive: true });
-writeFileSync(join(root, "tower", "index.html"), towerPage());
+writeFileSync(join(root, "tower", "index.html"), `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${esc(S.homeTitle)}</title>\n<link rel="canonical" href="${SITE}/">\n<meta http-equiv="refresh" content="0;url=/">\n</head>\n<body><a href="/">Gzowo Labs</a></body>\n</html>\n`);
 
 for (const p of projects) {
   mkdirSync(join(pagesDir, p.slug), { recursive: true });
-  writeFileSync(join(pagesDir, p.slug, "index.html"), page(`/p/${p.slug}/`, {
+  writeFileSync(join(pagesDir, p.slug, "index.html"), towerPage(`/p/${p.slug}/`, {
     title: `${p.name} | ${S.titleSuffix}`, description: p.blurb, url: `${SITE}/p/${p.slug}/`, image: `${SITE}/${p.image || "assets/og.png"}`,
   }));
 }

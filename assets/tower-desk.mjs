@@ -48,7 +48,7 @@ export function createCards({ data, onOpen }) {
     el.querySelectorAll("video").forEach((v) => v.pause());
     if (el.dataset.dynamic) el.remove(); else el.hidden = true;
     el.classList.remove("on");
-    if (el.dataset.route && location.hash.slice(1) === el.dataset.route) history.replaceState(null, "", location.pathname + location.search);
+    if (el.dataset.route && (location.pathname === el.dataset.route || location.hash.slice(1) === el.dataset.route)) history.replaceState(null, "", "/" + location.search);
     if (!open().length) document.documentElement.classList.remove("tw-carded");
   }
   function create(spec) {
@@ -66,10 +66,10 @@ export function createCards({ data, onOpen }) {
     const d = await data();
     if (path === "/") return about();
     const spec = V.routeWindow(d, path);
-    if (!spec || spec.id === "welcome") { location.href = path; return; }
+    if (!spec || spec.id === "welcome") { if (path !== location.pathname) location.href = path; return; }
     spec.hidden = false;
     const el = card(spec);
-    history.replaceState(null, "", "#" + path);
+    history.replaceState(null, "", path);
     return el;
   }
   async function about() {
@@ -137,8 +137,8 @@ export function createCards({ data, onOpen }) {
     hideStart() {},
   };
 
-  const start = location.hash.slice(1);
-  if (/^\/(p\/[a-z0-9-]+|printing|games|software)\/$/.test(start)) setTimeout(() => route(start), 300);
+  const start = location.pathname !== "/" ? location.pathname : location.hash.slice(1);
+  if (/^\/(p\/[a-z0-9-]+|printing|games|software|rockets)\/$/.test(start)) setTimeout(() => route(start), 300);
   else if (location.hash === "#guestbook") setTimeout(() => extra("guestbook"), 300);
 
   return { route, extra, about, close: (id) => close(byId(id)), any: () => open().length > 0, top };
