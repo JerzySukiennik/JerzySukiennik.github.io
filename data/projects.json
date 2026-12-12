@@ -3,6 +3,29 @@
   "projects": [
     {
       "hidden": false,
+      "slug": "gravity",
+      "name": "GRAVITY",
+      "category": "Game",
+      "status": "live",
+      "year": "2026",
+      "url": "gravity.gzowo.fun",
+      "repo": "https://github.com/JerzySukiennik/gravity",
+      "blurb": "Fly a wingsuit between skyscrapers, skim mountain ridges and open your parachute for a precision landing.",
+      "body": [
+        "Start on a rooftop, in a helicopter or aboard a plane. GRAVITY has three places to fly: the lit towers of Crown City, Caldera Bay at sunset and the snowy peaks of North Divide.",
+        "The wingsuit has three fabric panels. Air fills them gradually, and each panel flexes as you turn, dive or slow down. Fly through the gates and chain rolls and flips to build your score.",
+        "Try Crown City on a computer. Walk off the roof with W and aim for the bridge. Steer with A and D, use the mouse to look around and press Space to open your parachute. Your best solo runs stay in your browser."
+      ],
+      "stack": [
+        "Three.js",
+        "JavaScript",
+        "Blender",
+        "Web Audio"
+      ],
+      "image": "project-images/gravity.webp"
+    },
+    {
+      "hidden": false,
       "slug": "deez-ballz",
       "name": "Deez Ballz",
       "category": "Game",

@@ -1,0 +1,7 @@
+{
+  "wait": 1000,
+  "steps": [
+    {"eval":"new Promise(resolve => { const start = () => { const button = document.querySelector('#enter'); if (button.disabled || !document.querySelector('canvas')) return setTimeout(start, 100); button.click(); resolve() }; start() })"},
+    {"key":"w","hold":5300}
+  ]
+}
