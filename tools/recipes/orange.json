@@ -1,0 +1,35 @@
+{
+  "wait": 250,
+  "steps": [
+    {
+      "eval": "(async () => { const { game } = await import('./src/main.js'); if (!game.started) throw Error('Orange is still loading'); window.orangeGame = game; if(game.ui.on) game.ui.hide(); game.zoom(1.146); })()"
+    },
+    {
+      "hide": "#return, .controls"
+    },
+    {
+      "wait": 680
+    },
+    {
+      "mouse": [
+        1,
+        1
+      ]
+    },
+    {
+      "eval": "(() => { const g = window.orangeGame, s = g.stage; const p = s.project(g.active.mount.position), r = 1 / s.pixel; const send = (type,t) => s.canvas.dispatchEvent(new PointerEvent(type,{bubbles:true, pointerId:1, pointerType:'mouse', isPrimary:true, button:0, buttons:1, clientX:p.x + (-0.273 + t * -0.469)*r, clientY:p.y + (-0.379 + t * 0.883)*r})); send('pointerdown',0); if(g.touch.drag?.kind !== 'skin') throw Error('Could not grab rind'); let progress=0; window.pullRind = async d => { const from=progress; for(let i=1;i<=5;i++){ progress = from + d*i/5; send('pointermove',progress); await new Promise(resolve=>requestAnimationFrame(resolve)); } }; return window.pullRind(0.796); })()"
+    },
+    {
+      "wait": 700
+    }
+  ],
+  "between": [
+    {
+      "eval": "window.pullRind(0.158)"
+    },
+    {
+      "wait": 540
+    }
+  ],
+  "note": "Hold the Valencia peel open in five stages. Frame 3 at 864x648, DPR 2, Chrome with ANGLE Metal. The gesture leaves the sticker on the fruit and shows the threads between the flesh and the rind."
+}
