@@ -103,3 +103,5 @@ The big wall at `/wall/` (`assets/wall3d/`) uses only CC0 1.0 recordings from fr
 | song3.mp3 | Dayum | loveless1017 | https://freesound.org/people/loveless1017/sounds/455443/ |
 | roll.mp3 | Painting Rollar on Wall | Kate_is_yellow | https://freesound.org/people/Kate_is_yellow/sounds/708207/ |
 | dip.mp3 | Paint splash | colorsCrimsonTears | https://freesound.org/people/colorsCrimsonTears/sounds/577966/ |
+
+The launch siren (`assets/sfx/siren.mp3`) is a CC0 1.0 recording, https://freesound.org/s/336640/, cut to 15 s and loudness-normalised with ffmpeg. The other launch sounds (button, tick, launch, landing, boom, clank) are new takes of public-domain recordings made with earshot.
