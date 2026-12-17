@@ -208,3 +208,4 @@ html.painting .logo{opacity:0}html.painting .lb{opacity:0!important}html.paintin
 .start-m{left:10px;right:10px;width:auto}.menu-b{right:12px;top:12px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+.pet.is-left .beast{transform:scaleX(-1)}

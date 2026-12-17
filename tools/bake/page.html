@@ -2,25 +2,28 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from "three"; import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"; import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-let BIG = 1, HEAD = 1;
-const SS = 6, OUT = [43, 29, 46], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+let BIG = 1, HEAD = 1, DET = 2, FAR = 12, ROOM = 1.8;
+const SS = 4, OUT = [43, 29, 46], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const gl = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true }); gl.setPixelRatio(1); gl.setClearColor(0, 0);
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
 const vs = `#include <common>
 #include <skinning_pars_vertex>
-varying vec2 vUv; varying vec3 vN;
+varying vec2 vUv; varying vec3 vN, vP; varying float vD;
 void main(){
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
 #include <skinnormal_vertex>
 #include <begin_vertex>
 #include <skinning_vertex>
-vUv = uv; vN = normalize(mat3(modelMatrix) * objectNormal); gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0); }`;
-const fs = `uniform sampler2D map; uniform vec3 color; uniform float hasMap, flat_, gain, lift; varying vec2 vUv; varying vec3 vN;
-void main(){ vec3 c = color; if (hasMap > .5) c *= texture2D(map, vUv).rgb; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-float d = dot(n, normalize(vec3(-.55, .8, .62))); float s = d > .72 ? 1.16 : d > .38 ? 1. : d > .02 ? .8 : .6; if (flat_ > .5) s = 1.;
+vUv = uv; vN = normalize(mat3(modelMatrix) * objectNormal); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0); vD = gl_Position.z * .5 + .5; }`;
+const PASS = { value: 0 };
+const fs = `uniform sampler2D map; uniform vec3 color; uniform float hasMap, flat_, gain, lift, fur, pass_, id_; varying vec2 vUv; varying vec3 vN, vP; varying float vD;
+float h3(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5453); }
+float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void main(){ if (pass_ > .5) { vec3 m = normalize(vN); if (!gl_FrontFacing) m = -m; gl_FragColor = vec4(m.xy * .5 + .5, vD, 1.); return; } vec3 c = color; if (hasMap > .5) c *= texture2D(map, vUv).rgb; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+float d = dot(n, normalize(vec3(-.55, .8, .62))); if (fur > 0.) d += (n3(vP * fur * vec3(.42, 1., .7)) * .65 + n3(vP * fur * vec3(.9, 2.1, 1.4)) * .35 - .5) * .95; float s = d > .9 ? 1.24 : d > .68 ? 1.12 : d > .42 ? 1. : d > .16 ? .87 : d > -.12 ? .74 : .6; if (flat_ > .5) s = 1.;
 vec3 sh = mix(vec3(.82, .84, 1.12), vec3(1.05, 1.0, .9), smoothstep(.6, 1.16, s)); c = (c * gain + lift) * s * sh; gl_FragColor = vec4(pow(c, vec3(1. / 2.2)), 1.); }`;
-const mat = (o = {}) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs, uniforms: { map: { value: o.map || null }, hasMap: { value: o.map ? 1 : 0 }, color: { value: o.color || new THREE.Color(1, 1, 1) }, flat_: { value: o.flat ? 1 : 0 }, gain: { value: o.gain || 1 }, lift: { value: o.lift || 0 } } });
+const mat = (o = {}) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: vs, fragmentShader: fs, uniforms: { map: { value: o.map || null }, hasMap: { value: o.map ? 1 : 0 }, color: { value: o.color || new THREE.Color(1, 1, 1) }, flat_: { value: o.flat ? 1 : 0 }, gain: { value: o.gain || 1 }, lift: { value: o.lift || 0 }, fur: { value: o.fur || 0 }, pass_: PASS } });
 const col = (h, o = {}) => mat({ color: new THREE.Color(h), ...o });
 const gltf = await new GLTFLoader().loadAsync("jurek.glb");
 const man = gltf.scene; scene.add(man);
@@ -77,9 +80,11 @@ const R = {};
   bx(bot, "#39424e", 0.3, 0.2, 0.62, -0.27, 0.1, 0, 0.45); bx(bot, "#39424e", 0.3, 0.2, 0.62, 0.27, 0.1, 0, 0.45);
   [-0.27, 0.27].forEach((x) => [-0.2, 0, 0.2].forEach((z) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.32, 16), col("#8b97a5")); w.rotation.z = Math.PI / 2; w.position.set(x, 0.1, z); bot.add(w); }));
   bx(body, "#4b5563", 0.16, 0.16, 0.16, 0, 0.24, 0); bx(body, "#ff9a2e", 0.66, 0.56, 0.46, 0, 0.56, 0, 0.26); bx(body, "#ffd9a0", 0.4, 0.26, 0.04, 0, 0.58, 0.23, 0.4); bx(body, "#e2463c", 0.06, 0.06, 0.04, -0.1, 0.62, 0.26, 0.4, { flat: true }); bx(body, "#3fae5a", 0.06, 0.06, 0.04, 0, 0.62, 0.26, 0.4, { flat: true }); bx(body, "#3a7bd5", 0.06, 0.06, 0.04, 0.1, 0.62, 0.26, 0.4, { flat: true }); bx(body, "#8a5a2a", 0.24, 0.04, 0.04, 0, 0.53, 0.255, 0.2);
+  [[-0.27, 0.78], [0.27, 0.78], [-0.27, 0.36], [0.27, 0.36]].forEach(([x, y]) => bx(body, "#8a4a12", 0.035, 0.035, 0.03, x, y, 0.225, 0.4)); [0.3, 0.335, 0.37].forEach((y) => bx(body, "#b65f14", 0.3, 0.014, 0.02, 0, y + 0.03, 0.225, 0.2, { flat: true })); bx(body, "#c46a18", 0.52, 0.02, 0.03, 0, 0.44, 0.218, 0.2, { flat: true }); bx(body, "#ffc27a", 0.5, 0.03, 0.02, -0.02, 0.8, 0.215, 0.4, { flat: true }); bx(body, "#5a4630", 0.02, 0.1, 0.02, 0.15, 0.59, 0.255, 0.2, { flat: true });
   const head = (R.head = new THREE.Group()); head.position.y = 0.92; body.add(head);
   bx(head, "#8b97a5", 0.2, 0.12, 0.2, 0, -0.06, 0); bx(head, "#eef1f4", 0.82, 0.56, 0.5, 0, 0.26, 0, 0.3); bx(head, "#1c2440", 0.64, 0.38, 0.05, 0, 0.26, 0.25, 0.45);
   R.eyes = [-0.15, 0.15].map((x) => bx(head, "#7df3ff", 0.1, 0.16, 0.03, x, 0.28, 0.285, 0.3, { flat: true })); R.mouth = bx(head, "#7df3ff", 0.16, 0.035, 0.03, 0, 0.14, 0.285, 0.3, { flat: true });
+  bx(head, "#aeb8c4", 0.5, 0.016, 0.02, 0, 0.485, 0.243, 0.2, { flat: true }); [[-0.36, 0.47], [0.36, 0.47], [-0.36, 0.05], [0.36, 0.05]].forEach(([x, y]) => bx(head, "#8b97a5", 0.03, 0.03, 0.03, x, y, 0.245, 0.4)); bx(head, "#33406b", 0.2, 0.03, 0.02, -0.19, 0.4, 0.282, 0.4, { flat: true });
   [-0.44, 0.44].forEach((x) => bx(head, "#ff9a2e", 0.1, 0.22, 0.22, x, 0.26, 0, 0.35)); const an = bx(head, "#8b97a5", 0.04, 0.2, 0.04, 0.18, 0.62, 0); R.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), col("#ffd84a", { flat: true })); R.lamp.position.set(0.18, 0.75, 0); head.add(R.lamp);
   R.arms = [-1, 1].map((s) => ({ s, up: bar(col("#8b97a5"), 0.1), lo: bar(col("#ff9a2e"), 0.14), hand: new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), col("#4b5563")) })); R.arms.forEach((a) => scene.add(a.hand));
   R.pole = bar(col("#a8743f"), 0.055);
@@ -89,17 +94,23 @@ const R = {};
 /* frame: render big, average down to art pixels, posterize, outline */
 const big = document.createElement("canvas"), bc = big.getContext("2d", { willReadFrequently: true });
 function shoot(w, h, ppu, cx, cy, pitch = 0.14) {
-  gl.setSize(w * SS, h * SS, false); const hw = w / 2 / ppu, hh = h / 2 / ppu; Object.assign(cam, { left: -hw, right: hw, top: hh, bottom: -hh }); cam.position.set(cx, cy + Math.sin(pitch) * 12, Math.cos(pitch) * 12); cam.lookAt(cx, cy, 0); cam.updateProjectionMatrix(); gl.render(scene, cam);
-  big.width = w * SS; big.height = h * SS; bc.drawImage(gl.domElement, 0, 0); const s = bc.getImageData(0, 0, w * SS, h * SS).data, o = new Uint8ClampedArray(w * h * 4), q = (v) => Math.round(v / 12) * 12;
+  const hw = w / 2 / ppu, hh = h / 2 / ppu; w *= DET; h *= DET; gl.setSize(w * SS, h * SS, false); Object.assign(cam, { left: -hw, right: hw, top: hh, bottom: -hh }); cam.position.set(cx, cy + Math.sin(pitch) * FAR, Math.cos(pitch) * FAR); cam.near = FAR - ROOM; cam.far = FAR + ROOM; cam.lookAt(cx, cy, 0); cam.updateProjectionMatrix();
+  big.width = w * SS; big.height = h * SS; const grab = () => { bc.clearRect(0, 0, big.width, big.height); bc.drawImage(gl.domElement, 0, 0); return bc.getImageData(0, 0, w * SS, h * SS).data; };
+  PASS.value = 0; gl.render(scene, cam); const s = grab(); PASS.value = 1; gl.render(scene, cam); const g = grab(); PASS.value = 0;
+  const o = new Uint8ClampedArray(w * h * 4), N = new Float32Array(w * h * 3), q = (v) => Math.round(v / 8) * 8;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const bins = new Map(); let n = 0;
-    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((y * SS + j) * w * SS + x * SS + i) * 4; if (s[k + 3] < 128) continue; n++; const key = (s[k] >> 5) * 64 + (s[k + 1] >> 5) * 8 + (s[k + 2] >> 5), b = bins.get(key) || [0, 0, 0, 0]; b[0] += s[k]; b[1] += s[k + 1]; b[2] += s[k + 2]; b[3]++; bins.set(key, b); }
-    if (n < SS * SS * 0.45) continue; let best = null; bins.forEach((b) => { if (!best || b[3] > best[3]) best = b; }); const k = (y * w + x) * 4; o[k] = q(best[0] / best[3]); o[k + 1] = q(best[1] / best[3]); o[k + 2] = q(best[2] / best[3]); o[k + 3] = 255;
+    const bins = new Map(); let n = 0; const m = [0, 0, 0];
+    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((y * SS + j) * w * SS + x * SS + i) * 4; if (s[k + 3] < 128) continue; n++; m[0] += g[k]; m[1] += g[k + 1]; m[2] += g[k + 2]; const key = (s[k] >> 5) * 64 + (s[k + 1] >> 5) * 8 + (s[k + 2] >> 5), b = bins.get(key) || [0, 0, 0, 0]; b[0] += s[k]; b[1] += s[k + 1]; b[2] += s[k + 2]; b[3]++; bins.set(key, b); }
+    if (n < SS * SS * 0.45) continue; let best = null; bins.forEach((b) => { if (!best || b[3] > best[3]) best = b; }); const k = (y * w + x) * 4; o[k] = q(best[0] / best[3]); o[k + 1] = q(best[1] / best[3]); o[k + 2] = q(best[2] / best[3]); o[k + 3] = 255; N.set([m[0] / n, m[1] / n, m[2] / n], (y * w + x) * 3);
   }
   const r = new Uint8ClampedArray(o), on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && o[(y * w + x) * 4 + 3];
+  /* a thin darker line wherever one part stands in front of another */
+  const step = (a, b) => { const z = (N[b * 3 + 2] - N[a * 3 + 2]) / 255 * ROOM * 2, t = Math.hypot(N[a * 3] - N[b * 3], N[a * 3 + 1] - N[b * 3 + 1]) / 255; return z * ppu > LINE ? 2 : t > 0.5 ? 1 : 0; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!on(x, y)) continue; const a = y * w + x; let e = 0; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (on(x + i, y + j)) e = Math.max(e, step(a, (y + j) * w + x + i) === 2 ? 0 : 0, step((y + j) * w + x + i, a)); if (e) { const k = a * 4, f = e === 2 ? 0.56 : 0.8; r[k] = r[k] * f + OUT[0] * (1 - f) * 0.4; r[k + 1] = r[k + 1] * f + OUT[1] * (1 - f) * 0.4; r[k + 2] = r[k + 2] * f + OUT[2] * (1 - f) * 0.6; } }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) { const k = (y * w + x) * 4; r[k] = OUT[0]; r[k + 1] = OUT[1]; r[k + 2] = OUT[2]; r[k + 3] = 255; }
   return new ImageData(r, w, h);
 }
+let LINE = 5;
 const toPx = (p, w, h) => { const v = p.clone().project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; };
 function crouch(b, q) {
   const feet = ["Left", "Right"].map((k) => wp(k + "Foot")), fw = V(0, 0, 1).applyQuaternion(q), rt = V(1, 0, 0).applyQuaternion(q), hp = B("Hips"), w = wp("Hips").add(V(0, -0.36 * b, 0)).addScaledVector(fw, -0.16 * b);
@@ -108,7 +119,7 @@ function crouch(b, q) {
   ["Left", "Right"].forEach((k, i) => { const fr = B(k + "Foot").getWorldQuaternion(new THREE.Quaternion()); limb(B(k + "UpLeg"), B(k + "Leg"), B(k + "Foot"), feet[i], fw.clone().add(V(0, 0.2, 0))); man.updateMatrixWorld(true); });
 }
 const sheets = {};
-function sheet(name, rows) { const W = Math.max(...rows.map((r) => r.w * r.f.length)), Ht = rows.reduce((a, r) => a + r.h, 0), cv = document.createElement("canvas"); cv.width = W; cv.height = Ht; const c = cv.getContext("2d"), meta = {}; let y = 0; rows.forEach((r) => { r.f.forEach((im, i) => c.putImageData(im, i * r.w, y)); meta[r.n] = { y, w: r.w, h: r.h, n: r.f.length, ...r.m }; y += r.h; }); document.body.append(cv); sheets[name] = { png: cv.toDataURL("image/png"), meta: { w: W, h: Ht, a: meta } }; }
+function sheet(name, rows) { const W = Math.max(...rows.map((r) => r.w * r.f.length)), Ht = rows.reduce((a, r) => a + r.h, 0), cv = document.createElement("canvas"); cv.width = W * DET; cv.height = Ht * DET; const c = cv.getContext("2d"), meta = {}; let y = 0; rows.forEach((r) => { r.f.forEach((im, i) => c.putImageData(im, i * r.w * DET, y * DET)); meta[r.n] = { y, w: r.w, h: r.h, n: r.f.length, ...r.m }; y += r.h; }); document.body.append(cv); sheets[name] = { png: cv.toDataURL("image/png"), meta: { w: W, h: Ht, a: meta } }; }
 
 const PPU = 64 / H, yawOf = { F: 0, R: 1.2, L: -1.2, B: Math.PI };
 const setYaw = (y) => { man.rotation.y = y; man.updateMatrixWorld(true); return man.quaternion.clone(); };
@@ -118,12 +129,12 @@ function actor(name, o = {}) { const w = Math.round((o.w || 56) * BIG / 2) * 2, 
 R.show(false); suit.show(false); rod.visible = false;
 BIG = 1.36; HEAD = 1.34;
 const chestY = wp("Spine2").y, rows = [];
-for (const d of ["R", "L", "F", "B"]) rows.push(actor("walk", { n: "walk" + d, f: 16, yaw: yawOf[d] }));
+for (const d of ["R", "L", "F", "B"]) rows.push(actor("walk", { n: "walk" + d, f: 14, yaw: yawOf[d] }));
 for (const d of ["R", "L"]) rows.push(actor("run", { n: "run" + d, f: 12, yaw: yawOf[d], w: 64 }));
-rows.push(actor("idle", { n: "idle", f: 16 }), actor("wave", { n: "wave", f: 22, w: 64, h: 80 }));
+rows.push(actor("idle", { n: "idle", f: 10 }), actor("wave", { n: "wave", f: 16, w: 64, h: 80 }));
 const poleV = (s, q) => V(s, -0.7, -0.5).applyQuaternion(q);
 const ghost = (on) => skins.forEach((x) => [].concat(x.material).forEach((m) => (m.colorWrite = !on)));
-for (const d of ["R", "L"]) for (const front of [false, true]) rows.push(actor("idle", { n: "row" + d + (front ? "f" : ""), f: 20, w: 100, h: 74, yaw: d === "R" ? 1.15 : -1.15, from: 0, to: 0.0001, pose: (t, i, q) => {
+for (const d of ["R", "L"]) for (const front of [false, true]) rows.push(actor("idle", { n: "row" + d + (front ? "f" : ""), f: 16, w: 100, h: 74, yaw: d === "R" ? 1.15 : -1.15, from: 0, to: 0.0001, pose: (t, i, q) => {
   const th = d === "R" ? 1.15 : -1.15, fw = V(Math.sin(th), 0, Math.cos(th)), left = V(Math.cos(th), 0, -Math.sin(th)), near = d === "R" ? left.clone().negate() : left, ph = t * Math.PI * 2, sn = Math.sin(ph), v = -Math.sign(sn) * Math.sqrt(Math.abs(sn)) * 0.56;
   rotWorld(B("Spine1"), new THREE.Quaternion().setFromAxisAngle(UP, (d === "R" ? -1 : 1) * Math.cos(ph) * 0.32)); man.updateMatrixWorld(true);
   const dir = near.clone().multiplyScalar(0.66).addScaledVector(fw, 0.62 * Math.cos(ph)).add(V(0, v, 0)).normalize(), c = wp("Spine2").addScaledVector(fw, 0.36).add(V(0, -0.1, 0));
@@ -139,14 +150,16 @@ sheet("jurek", rows);
 BIG = 1; HEAD = 1;
 
 suit.show(true);
-for (const [k, c] of [["a", "#f2801f"], ["b", "#2f6fe0"], ["c", "#f2c21f"]]) { trim.uniforms.color.value.set(c); sheet("astro-" + k, [actor("walk", { n: "walkR", f: 16, yaw: yawOf.R, suit: 1, w: 60 }), actor("walk", { n: "walkL", f: 16, yaw: yawOf.L, suit: 1, w: 60 }), actor("walk", { n: "walkB", f: 16, yaw: yawOf.B, suit: 1, w: 60 }), actor("walk", { n: "walkF", f: 16, yaw: 0, suit: 1, w: 60 }), actor("wave", { n: "wave", f: 22, suit: 1, w: 68, h: 82 }), actor("idle", { n: "idle", f: 12, suit: 1, w: 60 }), ...["F", "L", "R", "B"].flatMap((d) => [1, 2, 3].map((b) => actor("walk", { n: "duck" + d + b, f: 16, yaw: yawOf[d], suit: 1, w: 60, pose: (t, i, q) => crouch(b / 3, q) })))]); }
+for (const [k, c] of [["a", "#f2801f"], ["b", "#2f6fe0"], ["c", "#f2c21f"]]) { trim.uniforms.color.value.set(c); sheet("astro-" + k, [actor("walk", { n: "walkR", f: 12, yaw: yawOf.R, suit: 1, w: 60 }), actor("walk", { n: "walkL", f: 12, yaw: yawOf.L, suit: 1, w: 60 }), actor("walk", { n: "walkB", f: 12, yaw: yawOf.B, suit: 1, w: 60 }), actor("walk", { n: "walkF", f: 12, yaw: 0, suit: 1, w: 60 }), actor("wave", { n: "wave", f: 14, suit: 1, w: 68, h: 82 }), actor("idle", { n: "idle", f: 8, suit: 1, w: 60 }), ...["F", "L", "R", "B"].flatMap((d) => [1, 2, 3].map((b) => actor("walk", { n: "duck" + d + b, f: 12, yaw: yawOf[d], suit: 1, w: 60, pose: (t, i, q) => crouch(b / 3, q) })))]); }
 suit.show(false); skins.forEach((x) => (x.visible = false)); R.show(true);
 
 /* robot with its sign */
 const F5 = { N: "10001 11001 10101 10011 10001 10001 10001", E: "11111 10000 10000 11110 10000 10000 11111", D: "11110 10001 10001 10001 10001 10001 11110", H: "10001 10001 10001 11111 10001 10001 10001", L: "10000 10000 10000 10000 10000 10000 11111", P: "11110 10001 10001 11110 10000 10000 10000", "?": "01110 10001 00001 00110 00100 00000 00100", " ": "000 000 000 000 000 000 000" };
 function board(im, x, y) {
-  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; const c = cv.getContext("2d"); c.putImageData(im, 0, 0); const r = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
-  r("#2b1d2e", 1, 0, 72, 27); r("#2b1d2e", 0, 1, 74, 25); r("#a8743f", 1, 1, 72, 25); r("#c98f52", 2, 2, 69, 1); r("#fff6df", 4, 4, 66, 19); r("#e9dbb8", 4, 21, 66, 2); r("#ffffff", 4, 4, 66, 1); [[2, 2], [71, 2], [2, 24], [71, 24]].forEach(([a, b]) => r("#5a3d22", a, b, 1, 1));
+  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; const c = cv.getContext("2d"); c.putImageData(im, 0, 0); c.scale(DET, DET); const p = 1 / DET, r = (col, a, b, w, h) => { c.fillStyle = col; c.fillRect(x + a, y + b, w, h); };
+  r("#2b1d2e", 1, 0.5, 72, 26); r("#2b1d2e", 0.5, 1, 73, 25); r("#a8743f", 1, 1, 72, 25); r("#d39d5f", 1, 1, 72, p); r("#7d5128", 1, 26 - p, 72, p);
+  for (let i = 0; i < 34; i++) { const a = (i * 37) % 70, b = i % 2 ? 1 + ((i * 7) % 5) * 0.5 : 22.8 + ((i * 5) % 5) * 0.5; r(i % 3 ? "#8f5f33" : "#c08a50", 1.5 + a, b, 3 + ((i * 3) % 5), p); }
+  r("#4a2f1a", 3.5, 3.5, 67, 20); r("#fff6df", 4, 4, 66, 19); r("#e9dbb8", 4, 22, 66, 1); r("#f5e9cb", 4, 21, 66, 1); r("#ffffff", 4, 4, 66, p); [[2.2, 2.2], [70.800, 2.2], [2.2, 23.800], [70.800, 23.800]].forEach(([a, b]) => { r("#3a2615", a - p, b - p, 1 + p, 1 + p); r("#b8c0c8", a, b, 1 - p, 1 - p); });
   let at = 8; for (const ch of "NEED HELP?") { const g = F5[ch].split(" "); g.forEach((row, j) => [...row].forEach((b, i) => { if (b === "1") { r(ch === "?" ? "#e2463c" : "#2b1d2e", at + i, 8 + j, 1, 2); } })); at += g[0].length + (ch === " " ? 0 : 1); }
   return c.getImageData(0, 0, im.width, im.height);
 }
@@ -164,22 +177,25 @@ R.show(false);
 const zoo = new THREE.Group(); scene.add(zoo);
 function animal(d) {
   const root = new THREE.Group(), torso = new THREE.Group(), neck = new THREE.Group(), head = new THREE.Group(); zoo.add(root); root.visible = false; root.add(torso); torso.add(neck); neck.add(head);
-  const bx2 = (p, c, w, h, l, x, y, z, r = 0.45, o) => bx(p, c, l, h, w, x, y, z, r, o), L = d.len, W = d.wide, T0 = d.tall;
+  const bx2 = (p, c, w, h, l, x, y, z, r = 0.45, o) => bx(p, c, l, h, w, x, y, z, r, o || { fur: 0.62 }), L = d.len, W = d.wide, T0 = d.tall;
   bx2(torso, d.body, W, T0, L, 0, 0, 0, 0.5); if (d.back) bx2(torso, d.back, W * 0.94, T0 * 0.6, L * 0.82, d.backX || -L * 0.03, T0 * 0.27, 0, 0.5); if (d.belly) bx2(torso, d.belly, W * 0.86, T0 * 0.5, L * 0.8, 0, -T0 * 0.3, 0, 0.5); (d.spots || []).forEach(([x, y, z, q]) => bx2(torso, d.spot, q * 0.7, q, q * 1.3, x, y, z, 0.5));
   neck.position.set(L * 0.42, T0 * 0.12, 0); bx2(neck, d.neckC || d.body, W * 0.62, d.neck + W * 0.5, W * 0.62, d.neck * 0.22, d.neck * 0.42, 0, 0.5); if (d.collar) bx2(neck, d.collar, W * 0.7, 2.4, W * 0.72, d.neck * 0.22, d.neck * 0.45, 0, 0.4);
   const q = d.head; head.position.set(d.neck * 0.42 + q * 0.16, d.neck + q * 0.3, 0); bx2(head, d.headC || d.body, q * 1.02, q * 0.94, q, 0, 0, 0, 0.5); bx2(head, d.snoutC || d.headC || d.body, q * 0.56, q * 0.42, d.snout, q * 0.4 + d.snout * 0.28, -q * 0.17, 0, 0.5); bx2(head, d.nose, q * 0.22, q * 0.19, q * 0.16, q * 0.4 + d.snout * 0.8, -q * 0.06, 0, 0.5, { flat: true });
-  const eyes = [-1, 1].map((z) => { bx2(head, d.eye, q * 0.17, q * 0.25, q * 0.08, q * 0.48, q * 0.15, z * q * 0.28, 0.45, { flat: true }); return bx2(head, "#ffffff", q * 0.07, q * 0.08, q * 0.05, q * 0.53, q * 0.21, z * q * 0.25, 0.4, { flat: true }); });
+  const lids = [-1, 1].map((z) => { const l = bx2(head, "#4a3a38", q * 0.2, q * 0.06, q * 0.08, q * 0.5, q * 0.1, z * q * 0.28, 0.4, { flat: true }); l.visible = false; return l; });
+  const eyes = [-1, 1].flatMap((z) => { const iris = bx2(head, d.eye, q * 0.17, q * 0.25, q * 0.08, q * 0.48, q * 0.15, z * q * 0.28, 0.45, { flat: true }); return [iris, bx2(head, "#ffffff", q * 0.07, q * 0.08, q * 0.05, q * 0.53, q * 0.21, z * q * 0.25, 0.4, { flat: true })]; });
   const ears = [-1, 1].map((z) => { const e = new THREE.Group(); e.position.set(-q * 0.08, q * 0.38, z * q * 0.4); head.add(e); if (d.ear === "up") { const c = new THREE.Mesh(new THREE.ConeGeometry(q * 0.24, q * 0.5, 12), col(d.earC || d.body)); c.position.y = q * 0.16; e.add(c); const i = new THREE.Mesh(new THREE.ConeGeometry(q * 0.13, q * 0.3, 12), col(d.earIn)); i.position.set(q * 0.12, q * 0.12, 0); e.add(i); } else { const c = bx2(e, d.earC, q * 0.16, q * d.earL, q * 0.38, 0, -q * d.earL * 0.36, z * q * 0.08, 0.5); e.rotation.x = -z * 0.25; } return e; });
   if (d.horns) [-1, 1].forEach((z) => { const h = new THREE.Mesh(new THREE.ConeGeometry(q * 0.12, q * 0.85, 10), col(d.horns)); h.position.set(-q * 0.2, q * 0.75, z * q * 0.2); h.rotation.z = 0.5; head.add(h); }); if (d.beard) bx2(head, d.beard, q * 0.2, q * 0.45, q * 0.2, q * 0.45, -q * 0.52, 0, 0.5);
   const legs = [[0.34, 1], [0.34, -1], [-0.36, 1], [-0.36, -1]].map(([x, z], i) => { const g = new THREE.Group(); g.position.set(L * x, 0, z * W * 0.3); root.add(g); bx2(g, d.legC || d.body, d.foot, d.leg + T0 * 0.4, d.foot, 0, -(d.leg - T0 * 0.4) / 2, 0, 0.45); bx2(g, d.paw || d.legC || d.body, d.foot * 1.12, d.foot * 0.75, d.foot * 1.45, d.foot * 0.18, -d.leg + d.foot * 0.36, 0, 0.5); return g; });
+  bx2(torso, d.belly || d.snoutC || d.body, W * 0.6, T0 * 0.8, L * 0.22, L * 0.4, -T0 * 0.14, 0, 0.5); [-1, 1].forEach((z) => bx2(head, d.snoutC || d.headC || d.body, q * 0.34, q * 0.4, q * 0.36, q * 0.3, -q * 0.2, z * q * 0.24, 0.5));
+  legs.forEach((g) => [-0.32, 0, 0.32].forEach((z) => bx2(g, d.toe || "#3a2f2c", d.foot * 0.1, d.foot * 0.34, d.foot * 0.12, d.foot * 0.92, -d.leg + d.foot * 0.24, z * d.foot, 0.4, { flat: true })));
   const tail = new THREE.Group(); tail.position.set(-L * 0.46, T0 * 0.22, 0); torso.add(tail); const tl = bx2(tail, d.tailC || d.body, d.tailW, d.tail, d.tailW, 0, d.tail * 0.42, 0, 0.5);
   return (m, t) => {
-    const s = S(t * T), y0 = d.leg + T0 * 0.5; root.position.set(0, y0, 0); torso.position.set(0, 0, 0); torso.rotation.z = 0; neck.rotation.z = 0; head.rotation.set(0, 0, 0); tail.rotation.set(s * 0.35, 0, d.tailUp); legs.forEach((g, i) => { g.rotation.z = 0; g.position.y = 0; g.scale.y = 1; g.visible = true; }); eyes.forEach((e) => (e.visible = true));
+    const s = S(t * T), y0 = d.leg + T0 * 0.5; root.position.set(0, y0, 0); torso.position.set(0, 0, 0); torso.rotation.z = 0; neck.rotation.z = 0; head.rotation.set(0, 0, 0); tail.rotation.set(s * 0.35, 0, d.tailUp); legs.forEach((g, i) => { g.rotation.z = 0; g.position.y = 0; g.scale.y = 1; g.visible = true; }); eyes.forEach((e) => (e.visible = true)); lids.forEach((e) => (e.visible = false)); if (m === "idle" && t > 0.62 && t < 0.69) { eyes.forEach((e) => (e.visible = false)); lids.forEach((e) => (e.visible = true)); }
     head.rotation.y = -0.28;
     if (m === "walk") { legs.forEach((g, i) => { g.rotation.z = S(t * T + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55; }); torso.position.y = Math.abs(S(t * T)) * 1.1; neck.rotation.z = S(t * T * 2) * 0.05; tail.rotation.x = S(t * T * 2) * 0.4; }
     if (m === "idle") { torso.scale.y = 1 + s * 0.015; head.rotation.y = -0.45 + S(t * T) * 0.25; tail.rotation.x = S(t * T * 3) * 0.6; }
     if (m === "sit") { torso.rotation.z = 0.62; torso.position.set(-L * 0.1, -d.leg * 0.1, 0); neck.rotation.z = -0.45; head.rotation.y = -0.6 + s * 0.12; legs[2].scale.y = legs[3].scale.y = 0.55; legs[2].position.y = legs[3].position.y = -d.leg * 0.42; legs[2].rotation.z = legs[3].rotation.z = 0.9; legs[0].position.x = legs[1].position.x = L * 0.2; tail.rotation.set(S(t * T * 2) * 0.7, 0, d.tailUp + 0.9); } else { legs[0].position.x = legs[1].position.x = L * 0.34; }
-    if (m === "sleep") { root.position.y = T0 * 0.5 + 0.5; torso.scale.y = 0.94 + s * 0.035; legs.forEach((g) => (g.visible = false)); neck.rotation.z = -1.0; neck.position.y = -T0 * 0.05; head.rotation.z = 0.75; head.rotation.y = -0.5; tail.rotation.set(1.3, 0, 1.2); eyes.forEach((e) => (e.visible = false)); } else neck.position.y = T0 * 0.12;
+    if (m === "sleep") { root.position.y = T0 * 0.5 + 0.5; torso.scale.y = 0.94 + s * 0.035; legs.forEach((g) => (g.visible = false)); neck.rotation.z = -1.0; neck.position.y = -T0 * 0.05; head.rotation.z = 0.75; head.rotation.y = -0.5; tail.rotation.set(1.25, 0, 0.25); eyes.forEach((e) => (e.visible = false)); lids.forEach((e) => (e.visible = true)); } else neck.position.y = T0 * 0.12;
     root.visible = true; zoo.rotation.y = -0.42; zoo.updateMatrixWorld(true);
     return () => (root.visible = false);
   };
@@ -190,6 +206,7 @@ const ANIMALS = {
   kropka: { w: 62, h: 52, body: "#f3e2c0", spot: "#8a5a34", spots: [[-9, 3, 5, 9], [6, 4, 5.5, 7]], headC: "#f3e2c0", earC: "#8a5a34", earIn: "#8a5a34", nose: "#1b1418", eye: "#1b1418", ear: "down", earL: 0.62, len: 30, wide: 15, tall: 14, neck: 5, head: 16, snout: 8, leg: 13, foot: 5, tail: 15, tailW: 4, tailUp: 0.5, collar: "#2f6fe0" },
   goat: { w: 70, h: 66, body: "#f6f2e8", back: "#a5652f", backX: -7, headC: "#a5652f", neckC: "#f6f2e8", snoutC: "#f6f2e8", earC: "#a5652f", earIn: "#e8c9a0", nose: "#4a3230", eye: "#1b1418", ear: "down", earL: 0.5, len: 34, wide: 17, tall: 17, neck: 9, head: 15, snout: 9, leg: 16, foot: 4.6, paw: "#4a3a30", tail: 8, tailW: 5, tailUp: -0.1, horns: "#e6d6ae", beard: "#f6f2e8" },
 };
+FAR = 90; ROOM = 45; DET = 3; LINE = 2.6;
 for (const [n, d] of Object.entries(ANIMALS)) { const f = animal(d), row = (m, N) => ({ n: m, w: d.w, h: d.h, m: { ax: d.w / 2, ay: d.h - 3 }, f: seq(N, (t) => { const off = f(m, t), im = shoot(d.w, d.h, 1, 1, d.h / 2 - 3, 0.16); off(); return im; }) }); sheet(n, [row("walk", 12), row("idle", 16), row("sit", 16), row("sleep", 12)]); }
 window.done = sheets;
 </script>
