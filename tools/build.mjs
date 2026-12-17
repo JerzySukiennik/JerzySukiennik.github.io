@@ -52,7 +52,7 @@ const ctx = {
 writeFileSync(join(root, "assets/data.json"), JSON.stringify(ctx));
 writeFileSync(join(root, "assets/icons.svg"), iconSprite());
 
-const MODS = ["desk", "views", "scene", "map", "soil", "util", "life", "pad", "sprite", "jurek", "pets", "chat", "finder", "book", "player", "billboard", "fishing", "launch", "mural", "stencil", "wall"];
+const MODS = ["desk", "views", "scene", "map", "feet", "ground", "util", "life", "pad", "sprite", "jurek", "pets", "chat", "finder", "book", "player", "billboard", "fishing", "launch", "mural", "stencil", "wall"];
 const CSS = readFileSync(join(root, "assets/site.css"), "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/\n+/g, "");
 /* the same logo as single strokes, so it can write itself when the page opens */
 const DRAW = `<g class="draw"><path d="M113 -53.62A49.75 43.5 0 1 0 13.5 -53.62A49.75 43.5 0 1 0 113 -53.62" style="--l:297;--d:0.08s"/><path d="M113 -53.62L113 10.5A17 17 0 0 1 96 27.5L13.5 27.5" style="--l:177;--d:0.28s"/><path d="M151.5 -93.75L250.8 -93.75L151.5 -13.5L250.8 -13.5" style="--l:330;--d:0.165s"/><path d="M327.8 -97.12A43.5 43.5 0 1 0 327.8 -10.12A43.5 43.5 0 1 0 327.8 -97.12" style="--l:277;--d:0.25s"/><path d="M401.3 -93.75L416.46 -25.59A18 18 0 0 0 449.79 -20.8L485.74 -85.95A18 18 0 0 1 517.26 -85.95L553.21 -20.8A18 18 0 0 0 586.54 -25.59L601.7 -93.75" style="--l:418;--d:0.335s"/><path d="M675.2 -97.12A43.5 43.5 0 1 0 675.2 -10.12A43.5 43.5 0 1 0 675.2 -97.12" style="--l:277;--d:0.42s"/><path d="M805.2 -131L805.2 -13.5" style="--l:122;--d:0.505s"/><path d="M943 -53.62A49.75 43.5 0 1 0 843.5 -53.62A49.75 43.5 0 1 0 943 -53.62" style="--l:297;--d:0.59s"/><path d="M943 -53.62L943 0" stroke-linecap="butt" style="--l:58;--d:0.79s"/><path d="M980.8 -131L980.8 -53.62" style="--l:81;--d:0.675s"/><path d="M980.8 -53.62A43.5 43.5 0 1 1 1067.8 -53.62A43.5 43.5 0 1 1 980.8 -53.62" style="--l:277;--d:0.875s"/><path d="M1172.3 -93.75L1122.36 -93.75A20.06 20.06 0 0 0 1102.3 -73.69L1102.3 -73.69A20.06 20.06 0 0 0 1122.36 -53.62L1156.24 -53.62A20.06 20.06 0 0 1 1176.3 -33.56L1176.3 -33.56A20.06 20.06 0 0 1 1156.24 -13.5L1106.3 -13.5" style="--l:264;--d:0.76s"/></g>`;
@@ -82,7 +82,7 @@ function head({ title, description, url, image }) {
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <style>${CSS}</style>
 <script>document.documentElement.classList.add("js")</script>
-${MODS.slice(0, 9).map((m) => `<link rel="modulepreload" href="/assets/${m}.mjs?v=${ver(`assets/${m}.mjs`)}">`).join("\n")}
+${MODS.slice(0, 10).map((m) => `<link rel="modulepreload" href="/assets/${m}.mjs?v=${ver(`assets/${m}.mjs`)}">`).join("\n")}
 <link rel="preload" as="image" href="/assets/map/arcade.webp" fetchpriority="high">
 </head>`;
 }

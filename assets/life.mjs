@@ -36,7 +36,7 @@ export function createLife({ world, stage }) {
       if (!g.sun.off) add(sky, "sun", g.sun, img("sun"));
       g.clouds.forEach((c, i) => { const trip = g.W + c.w, T = trip / ((5 + (i % 3) * 2.2) * g.s); add(sky, "cloud", { ...c, x: -c.w }, `${img(c.sprite)}--trip:${trip}px;animation-duration:${T.toFixed(0)}s;animation-delay:${(-T * (c.x + c.w) / trip).toFixed(1)}s`); });
       const [top, bot] = g.river;
-      for (let i = 0; i < g.W / 95; i++) add(low, "glint", { x: R(0, g.W), y: top + (bot - top) * R(0.25, 0.9), w: R(14, 34) * g.s, h: Math.max(2, 2 * g.s) }, `z-index:${Math.round(top)};animation-delay:${-R(0, 5).toFixed(1)}s;animation-duration:${R(2.6, 5).toFixed(1)}s`);
+      for (let i = 0; i < g.W / 95; i++) add(low, "glint", { x: R(0, g.W), y: top + (bot - top) * R(0.25, 0.9), w: R(7, 18) * g.s, h: Math.max(1, g.s) }, `z-index:${Math.round(top)};animation-delay:${-R(0, 5).toFixed(1)}s;animation-duration:${R(2.6, 5).toFixed(1)}s`);
       g.boats.forEach((b) => add(low, "boat", b, `${img(b.sprite)}z-index:${Math.round(b.zi)}`));
       if (!g.gull.off) add(low, "gull", g.gull, `${img("gull")}z-index:${Math.round(g.gull.base)}`);
       const f = 13 * g.s, spots = g.mode === "tall" ? [[273, 520], [136, 980], [312, 1600]] : [[0.3, 0.72], [0.66, 0.74], [0.5, 0.8]];

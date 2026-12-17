@@ -1,7 +1,7 @@
 /* Gzowo Labs: Jurek walks the plot, talks in bubbles, reacts to what you open, fishes from the dock and paddles a kayak. */
 
 import { Sprite, sheet } from "/assets/sprite.mjs";
-import { SPRITES } from "/assets/scene.mjs";
+import { SPRITES, spline } from "/assets/scene.mjs";
 import { R, pick, clamp, emit } from "/assets/util.mjs";
 
 const LINES = {
@@ -36,16 +36,22 @@ export function create({ stage, world }) {
   function start(steps, name) { job = { steps, i: 0, name }; wake(); }
   const pierDown = () => g.pier.down.slice(1), pierUp = () => [...g.pier.down].reverse();
 
+  const nearest = (x) => { let b = 0, bd = Infinity; for (let i = 0; i <= 80; i++) { const d = (g.track.total * i) / 80, p = on_(d), q = Math.hypot(p[0] - x, (g.river[0] - p[1]) * 0.6); if (q < bd) { bd = q; b = d; } } return b; };
   function kayak(n) {
     if (!sp || !g) return;
     if (!on) show(true);
     if (job) { say(LINES.busy, 1600); return; }
-    const el = boats[n], rim = rims[n], [hx, hy] = g.kayaks[n], far = hx > g.V / 2 ? g.V * 0.12 : g.V * 0.88, w = el.offsetWidth, sit = hy - 12 * g.s, left = hx < g.places.dock.cx, side = left ? g.pier.near : g.pier.end, RUN = g.speed * (g.mode === "tall" ? 3.6 : 2);
-    const Z = Math.round(g.river[1]) + 2; let x = hx, t = 0, dir = 1;
-    const draw = () => { const near = clamp(Math.abs(x - hx) / (w * 0.9)), dy = (g.drift - hy) * near * near * (3 - 2 * near), bob = Math.sin(t * 2.4) * 1.6 * g.s + dy; el.style.transform = rim.style.transform = `translate(${x - hx}px,${bob}px) scaleX(${dir * BOW[n]})`; sp.at(x + (SEAT[n] - 0.5) * w * dir * BOW[n], sit + bob + sp.a.hip * sp.k, Z + 1); oar.el.hidden = false; oar.play(sp.anim + "f", 13); oar.t = sp.t; oar.draw(); oar.at(sp.x, sp.y, Z + 3); sp.el.style.clipPath = `inset(0 0 ${((sp.a.h - sp.a.ay + sp.a.hip - 3) * sp.k).toFixed(1)}px 0)`; };
-    const row = (to) => { let x0, T = 0; return (dt) => { if (x0 === undefined) { x0 = x; dir = to > x ? 1 : -1; sp.play(dir > 0 ? "rowR" : "rowL", 13); } T += dt; t += dt; const D = Math.abs(to - x0) / (95 * g.s), u = clamp(T / D), e = u * u * (3 - 2 * u); x = x0 + (to - x0) * e; draw(); return u >= 1; }; };
+    const el = boats[n], rim = rims[n], [hx, hy] = g.kayaks[n], far = hx > g.V / 2 ? g.V * 0.12 : g.V * 0.88, w = el.offsetWidth, sit = hy - 12 * g.s, left = hx < g.places.dock.cx, reach = !g.places.dock.off && Math.hypot(hx - g.places.dock.cx, hy - g.places.dock.base) < g.places.dock.w * 1.3, side = !reach ? [hx, g.river[0] - 3 * g.s] : left !== g.pier.dir < 0 ? g.pier.near : g.pier.end, RUN = g.speed * (g.mode === "tall" ? 3.6 : 2);
+    /* from a pond he paddles down the canal to the river and back, or just around the pond when there is no canal */
+    const pond = hy < g.river[0] - 10 * g.s, way = !pond ? [[hx, hy], [hx + Math.sign(far - hx) * w * 0.9, g.drift], [far, g.drift]] : g.canal.length ? [[hx, hy], ...g.canal, [far, g.drift]] : [[hx, hy], [hx + (hx > g.places.dock.cx ? -1 : 1) * w * 0.35, hy + 4 * g.s]];
+    const P = spline(way, 12), D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const whole = D[D.length - 1], here = (d) => { let i = 1; while (i < D.length - 1 && D[i] < d) i++; const u = clamp((d - D[i - 1]) / (D[i] - D[i - 1] || 1)); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u]; };
+    let x = hx, y = hy, t = 0, dir = 1;
+    const draw = () => { const Z = Math.round(y) + 2, bob = Math.sin(t * 2.4) * 1.6 * g.s + y - hy; el.style.zIndex = Z; rim.style.zIndex = Z + 2; el.style.transform = rim.style.transform = `translate(${x - hx}px,${bob}px) scaleX(${dir * BOW[n]})`; sp.at(x + (SEAT[n] - 0.5) * w * dir * BOW[n], sit + bob + sp.a.hip * sp.k, Z + 1); oar.el.hidden = false; oar.play(sp.anim + "f", 13); oar.t = sp.t; oar.draw(); oar.at(sp.x, sp.y, Z + 3); sp.el.style.clipPath = `inset(0 0 ${((sp.a.h - sp.a.ay + sp.a.hip - 3) * sp.k).toFixed(1)}px 0)`; };
+    const row = (out) => { let T = 0; return (dt) => { T += dt; t += dt; const u = clamp(T / (whole / (95 * g.s))), e = u * u * (3 - 2 * u), d = whole * (out ? e : 1 - e), [nx, ny] = here(d), ahead = here(clamp(d + (out ? 1 : -1) * 14 * g.s, 0, whole))[0] - nx; if (Math.abs(ahead) > 3 * g.s) dir = ahead > 0 ? 1 : -1; sp.play(dir > 0 ? "rowR" : "rowL", 13); x = nx; y = ny; draw(); return u >= 1; }; };
     say(LINES.kayakGo, 1600);
-    start([along(g.pier.s, RUN, "run"), route(left ? pierDown() : [...pierDown(), side], RUN * 0.7, "run"), leap(() => [hx, sit + g.person * 0.3]), then(() => { el.classList.add("out"); el.style.zIndex = Z; rim.style.zIndex = Z + 2; rim.hidden = false; window.gzRipple(hx, hy, w * 0.8); say(LINES.kayak); }), row(far), row(hx), then(() => { el.classList.remove("out"); rim.hidden = true; oar.el.hidden = true; el.style.transform = ""; el.style.zIndex = Math.round(hy); sp.el.style.clipPath = ""; }), leap(() => side), then(() => say(LINES.back)), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "kayak");
+    /* a kayak away from the dock waits by the bank: he leaves the path where he is closest to it */
+    const at_ = reach ? g.pier.s : nearest(hx), down = !reach ? [side] : side === g.pier.near ? pierDown() : [...pierDown(), side], up = !reach ? [side, on_(at_)] : pierUp();
+    start([along(at_, RUN, "run"), route(down, RUN * 0.7, "run"), leap(() => [hx, sit + g.person * 0.3]), then(() => { el.classList.add("out"); rim.hidden = false; window.gzRipple(hx, hy, w * 0.8); say(LINES.kayak); }), row(true), row(false), then(() => { el.classList.remove("out"); rim.hidden = true; oar.el.hidden = true; el.style.transform = ""; el.style.zIndex = Math.round(hy); sp.el.style.clipPath = ""; }), leap(() => side), then(() => say(LINES.back)), route(up, g.speed, "walk"), then(() => { s = at_; })], "kayak");
   }
   function leap(to) { let a, t = 0; return (dt) => { if (!a) { a = [sp.x, sp.y]; sp.play(to()[0] > a[0] ? "runR" : "runL", 12); } t += dt / 0.5; const u = clamp(t), b = to(); sp.at(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * g.person * 0.5, Math.max(a[1], b[1], Math.max(g.places.dock.base, g.places.dock.zi) + 2)); return u >= 1; }; }
 
@@ -58,10 +64,10 @@ export function create({ stage, world }) {
     if (fishing) return fishing.p;
     const f = (fishing = { there: false, leave: false }); f.p = new Promise((res) => (f.res = res));
     say(LINES.fishGo, 1800);
-    start([along(g.pier.s, g.speed * (g.mode === "tall" ? 3.6 : 2.1), "run"), route([...pierDown(), g.pier.end], g.speed * 1.5, "run"), then(() => { f.there = true; sp.play("fishR", 5); f.res(true); }), () => f.leave, then(() => { fishing = null; say(LINES.back); }), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "fish");
+    start([along(g.pier.s, g.speed * (g.mode === "tall" ? 3.6 : 2.1), "run"), route([...pierDown(), g.pier.end], g.speed * 1.5, "run"), then(() => { f.there = true; sp.play(g.pier.dir < 0 ? "fishL" : "fishR", 5); f.res(true); }), () => f.leave, then(() => { fishing = null; say(LINES.back); }), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "fish");
     return f.p;
   }
-  function cast() { sp.play("idle"); sp.play("castR", 14, false); return new Promise((r) => setTimeout(() => { if (fishing) sp.play("fishR", 5); r(tip); }, 480)); }
+  function cast() { sp.play("idle"); sp.play(g.pier.dir < 0 ? "castL" : "castR", 14, false); return new Promise((r) => setTimeout(() => { if (fishing) sp.play(g.pier.dir < 0 ? "fishL" : "fishR", 5); r(tip); }, 480)); }
 
   function brain(now, dt) {
     if (job) { const f = job.steps[job.i]; if (!f) { job = null; state = "idle"; until = now + 1500; sp.play("idle", 5); } else if (f(dt)) job.i++; return; }

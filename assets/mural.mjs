@@ -14,7 +14,7 @@
 
 import { icon } from "/assets/views.mjs";
 import { store } from "/assets/util.mjs";
-import { wallArt, WALL_SM, WALL_SKY, WALL_GRASS, WALL_KINDS, setWallKinds, setWallMats, wallSwatch, TALL } from "/assets/wall.mjs";
+import { wallArt, setWallScene, WALL_SM, WALL_SKY, WALL_GRASS, WALL_KINDS, setWallKinds, setWallMats, wallSwatch, TALL } from "/assets/wall.mjs";
 import { picker, cutter, simplify } from "/assets/stencil.mjs";
 
 const DB = "https://raft-e8d47-default-rtdb.firebaseio.com";
@@ -1034,6 +1034,7 @@ export function createMural(el, opts) {
     return t;
   }
 
+  addEventListener("gz:scene", () => lod.forEach((t) => backdrop(t.bg.getContext("2d"), t.v, t.x1, t.y1)));
   function backdrop(c, v, x1, y1) {
     const top = -(WALL_SM + 13 + TALL) * ARTY, bot = (134 + WALL_SM) * ARTY;
     c.imageSmoothingEnabled = false;
@@ -1045,8 +1046,8 @@ export function createMural(el, opts) {
     for (let p = Math.floor(v.x0 / WX); p <= Math.floor((x1 - 1e-9) / WX); p++) {
       const ux0 = Math.max(v.x0, p * WX), ux1 = Math.min(x1, (p + 1) * WX);
       if (ux1 <= ux0) continue;
-      const art = wallArt(Math.max(-2, p));
-      c.drawImage(art, (ux0 - p * WX) / ART, (uy0 - top) / ARTY, (ux1 - ux0) / ART, (uy1 - uy0) / ARTY,
+      const art = wallArt(p < -1 ? p : Math.max(-1, p)), f = art.width / 400; c.imageSmoothingEnabled = v.r * ART < f;
+      c.drawImage(art, ((ux0 - p * WX) / ART) * f, ((uy0 - top) / ARTY) * f, ((ux1 - ux0) / ART) * f, ((uy1 - uy0) / ARTY) * f,
         (ux0 - v.x0) * v.r, (uy0 - v.y0) * v.r, (ux1 - ux0) * v.r, (uy1 - uy0) * v.r);
     }
   }
@@ -3220,6 +3221,7 @@ export function createMural(el, opts) {
   function entry(h, p = 0) { const f = frame(h.width, h.height); return { ppu: f.k, left: f.left - p * WX * f.k, top: f.top }; }
 
   return {
+    scene: setWallScene,
     warm() { if (!chrome) build(); wallArt(-1); wallArt(0); (window.requestIdleCallback || setTimeout)(() => wallArt(1)); },
     enter(p = 0) {
       if (!chrome) build();

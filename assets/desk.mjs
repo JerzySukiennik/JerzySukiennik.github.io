@@ -1,14 +1,15 @@
 /* Gzowo Labs: the whole plot on one screen, one window at a time that grows out of the building you clicked, sections in the bar below. */
 
 import * as V from "/assets/views.mjs";
-import { layoutScene, paintGround, bendCss } from "/assets/scene.mjs";
+import { layoutScene, groundOf, standing, soilAt, bendCss } from "/assets/scene.mjs";
+import { paint, skirt } from "/assets/ground.mjs";
 import { MAP } from "/assets/map.mjs";
 import { LOCAL, DB, calm, emit, store, pick } from "/assets/util.mjs";
 import { createLife } from "/assets/life.mjs";
 import { createPad } from "/assets/pad.mjs";
 
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s);
-const desk = $("#desk"), world = $("#world"), stage = $("#stage"), props = $("#props"), ground = $("canvas.ground"), wins = $("#wins"), startMenu = $("#start-menu"), startBtn = $("[data-start]"), far = document.createElement("div");
+const desk = $("#desk"), world = $("#world"), stage = $("#stage"), props = $("#props"), ground = $("canvas.ground"), wins = $("#wins"), startMenu = $("#start-menu"), startBtn = $("[data-start]"), far = document.createElement("div"), tufts = document.createElement("div");
 const HOME = desk.dataset.title;
 let geo = null, ctx = null, ctxP = null, from = null, mural = null, muralP = null, painting = false, sizeT = 0, lastSize = "", map = MAP;
 
@@ -18,7 +19,7 @@ const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b
 
 const wallEl = $(".spot-wall");
 world.insertBefore(wallEl, stage);
-far.className = "far"; far.setAttribute("aria-hidden", "true"); world.insertBefore(far, wallEl);
+far.className = "far"; far.setAttribute("aria-hidden", "true"); world.insertBefore(far, wallEl); tufts.className = "tufts"; tufts.setAttribute("aria-hidden", "true"); stage.append(tufts);
 const pad = createPad($("[data-place=pad]"));
 
 /* lazily loaded parts */
@@ -30,6 +31,26 @@ $(".logo").addEventListener("click", (e) => { const l = e.currentTarget; l.class
 window.gzLoad = load; window.gzRipple = life.ripple;
 if (LOCAL && window.frameElement) window.gzEdit = { set(m, o = {}) { map = m; layout(o); }, geo: () => geo, isTall };
 
+/* The ground is painted by a worker at the sharpness of the screen. Until it is done the same sky, grass and river stand in as plain colour. */
+let painter = null, busy = false, queued = null, asked = 0;
+function show_(r) { ground.width = r.w; ground.height = r.h; ground.getContext("2d", { alpha: false }).putImageData(new ImageData(new Uint8ClampedArray(r.D.buffer), r.w, r.h), 0, 0); }
+function send(o) { if (painter === false) { show_(paint({ ...o, q: 1 })); return; } if (busy) { queued = o; return; } busy = true; painter.postMessage({ id: ++asked, o }); }
+function paintGround(q) {
+  const o = groundOf(geo, q || (devicePixelRatio > 1.2 ? 2 : 1)), a = (o.hz / o.H) * 100, b = (o.bank / o.H) * 100;
+  ground.style.cssText = `width:${o.W}px;height:${o.H}px;background:linear-gradient(#1668dc,#8cc8f9 ${a * 0.75}%,#e9f6f7 ${a}%,#69be42 ${a}%,#459a34 ${b}%,#2b8fe4 ${b}%,#1867c6)`;
+  if (painter === null) { try { const u = import.meta.resolve ? import.meta.resolve("/assets/ground.mjs") : "/assets/ground.mjs"; painter = new Worker(u, { type: "module" }); painter.onmessage = (e) => { busy = false; const next = queued; queued = null; if (!next || e.data.w) show_(e.data); if (next) send(next); }; painter.onerror = () => { painter = false; busy = false; send(queued || o); queued = null; }; } catch (e) { painter = false; } }
+  send(o);
+}
+/* tufts of grass in front of everything that stands on the ground */
+function skirts() {
+  const q = devicePixelRatio > 1.2 ? 2 : 1, s = geo.s, L = standing(geo).map((o, n) => { const P = o.feet, pts = []; for (let i = 0; i < P.length; i++) { const [x, y] = P[i], [x2, y2] = P[i + 1] || P[i], d = Math.hypot(x2 - x, y2 - y), m = d > (o.w / 56) * 2.6 ? 1 : Math.max(1, Math.round(d / (2.6 * s))); for (let k = 0; k < m; k++) pts.push([x + ((x2 - x) * k) / m, y + ((y2 - y) * k) / m]); } return { z: Math.round(o.zi) + 1, n, pts }; });
+  if (!geo.wall.off) { const pts = []; for (let x = geo.wall.x; x < geo.W; x += 2.6 * s) pts.push([x, geo.wall.y + geo.wall.h]); L.push({ z: 0, n: 77, pts }); }
+  tufts.replaceChildren(...L.filter((o) => o.pts.length).map(({ z, n, pts }) => {
+    const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]), x0 = Math.floor(Math.min(...X) - 12 * s), y0 = Math.floor(Math.min(...Y) - 18 * s), w = Math.ceil(Math.max(...X) + 12 * s) - x0, h = Math.ceil(Math.max(...Y) + 5 * s) - y0, deep = pts.filter((p) => soilAt(geo, ...p) === "dark").length > pts.length / 2;
+    const r = skirt(w, h, q, s, pts.filter((p) => p[1] < geo.river[0] - 4 * s && !/water|sand|path/.test(soilAt(geo, ...p))).map(([x, y]) => [x - x0, y - y0]), n, deep), c = document.createElement("canvas"); c.className = "tuft"; c.width = r.w; c.height = r.h; c.style.cssText = `left:${x0}px;top:${y0}px;width:${w}px;height:${h}px;z-index:${z}`; c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(r.D.buffer), r.w, r.h), 0, 0); return c;
+  }));
+}
+
 /* live is only for the map editor: things move at once, the ground and the characters follow when asked */
 function layout(live) {
   const phone = isTall(), key = innerWidth + "x" + (phone ? 0 : innerHeight) + phone;
@@ -40,7 +61,7 @@ function layout(live) {
   geo = layoutScene(V0, innerHeight, phone, map);
   world.style.height = geo.H + "px";
   world.style.setProperty("--s", geo.s.toFixed(3));
-  if (!live || live.paint) paintGround(ground, geo);
+  if (!live || live.paint) paintGround(live && live.quick ? 1 : 0);
   world.querySelectorAll(".spot[data-place]").forEach((el) => {
     const n = el.dataset.place, p = geo.pad;
     if (n === "pad") box(el, { x: p.x, y: p.y - p.h, w: p.w, h: p.h, off: p.off }, p.zi); else if (n === "wall") box(el, geo.wall, 0); else { const o = geo.places[n], keep = n === "billboard"; box(el, o); el.firstElementChild.style.transform = bendCss(o, !keep); if (keep) el.querySelector(".spr").style.transform = o.flip ? "scaleX(-1)" : ""; }
@@ -48,12 +69,17 @@ function layout(live) {
   pad.layout(geo); wallEl.style.setProperty("--u", (geo.wall.h / 147).toFixed(4));
   /* pictures that stay are kept, so nothing blinks */
   const fill = (host, list) => { list.forEach((o, i) => { const src = `/assets/map/${o.sprite}.webp`; let im = host.children[i]; if (!im) { im = new Image(); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = "prop"; im.loading = phone ? "lazy" : "eager"; host.append(im); } if (im.getAttribute("src") !== src) im.src = src; box(im, o); im.style.transform = bendCss(o); }); while (host.children.length > list.length) host.lastElementChild.remove(); };
-  fill(props, geo.props); fill(far, geo.far);
+  fill(props, geo.props); fill(far, geo.far); skirts();
   if (live && !live.all) return;
   life.layout(geo);
   if (!live || live.paint) root.classList.add("laid");
   Object.values(mods).forEach((m) => m.value && m.value.layout && m.value.layout(geo));
-  if (mural) mural.resize();
+  if (mural) { mural.resize(); wallScene(); }
+}
+/* what stands around the wall on the map, told to the paint mode in wall units */
+function wallScene() {
+  const w = geo.wall, u = w.h / 147, X = (x) => (x - w.x - 2 * u) / u, it = (o) => ({ n: o.sprite, x: +X(o.cx).toFixed(1), y: +((o.base - w.y) / u).toFixed(1), w: +(o.w / u).toFixed(1), h: +(o.h / u).toFixed(1), flip: o.flip });
+  mural.scene({ horizon: Math.round(Math.max(20, Math.min(140, (geo.horizon - w.y) / u))), unit: +Math.min(1.5, geo.s / u).toFixed(2), span: Math.max(1200, Math.round((geo.W - w.x) / u)), trees: geo.far.map(it), clouds: geo.clouds.map(it) });
 }
 
 /* windows */
@@ -174,7 +200,7 @@ function toast(text) {
 }
 
 /* the wall: the camera moves in, the plot in front slides past it, then the tools arrive */
-const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs"), fetch(desk.dataset.snap).then((r) => r.json()).catch(() => null), css("/assets/wall.css")]).then(([m, snap]) => (mural = m.createMural($("[data-mural]"), { snap, onExit: leaveWall }))).catch((e) => { muralP = null; throw e; }));
+const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs"), fetch(desk.dataset.snap).then((r) => r.json()).catch(() => null), css("/assets/wall.css")]).then(([m, snap]) => (mural = m.createMural($("[data-mural]"), { snap, onExit: leaveWall }), wallScene(), mural)).catch((e) => { muralP = null; throw e; }));
 const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
 let camA = null, wallP = 0;
 function camera(inward) {
@@ -256,7 +282,7 @@ if (first) root.classList.add("has-win");
 addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(() => layout(), 100); });
 /* the ground is painted in a task of its own, so the page answers sooner */
 setTimeout(() => {
-  paintGround(ground, geo); root.classList.add("laid");
+  paintGround(); root.classList.add("laid");
   const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
   Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {
     root.classList.add("ready");

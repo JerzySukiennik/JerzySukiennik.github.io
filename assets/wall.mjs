@@ -1,9 +1,9 @@
 /* Gzowo Labs wall: the brick wall and its 23 materials, drawn pixel by pixel so it stays sharp at any zoom. */
 
-import { SKY, GRASS, HILLS, FLOWERS, rng } from "/assets/scene.mjs";
+import { SKY, GRASS } from "/assets/scene.mjs";
+import { paint, skirt } from "/assets/ground.mjs";
 
 export const TALL = 349;
-const SCENE_TREES = [["#3f7d4a", "#5c9b5c"], ["#3a8a3c", "#5fb050"]];
 const WALL_H = 147;
 const wallCache = new Map();
 
@@ -527,49 +527,35 @@ export function drawWallPanel(canvas, p) {
   canvas.getContext("2d").drawImage(art, 0, 0);
 }
 
+/* Behind and in front of the wall lies the same plot as on the map: its trees, clouds, sky and meadow, carried on for as long as the wall runs.
+   The map hands over what stands there, in wall units counted from the first brick. */
+const FINE = 2;
+let around = { horizon: 90, unit: 1.15, span: 2000, trees: [], clouds: [] }; const pics = new Map();
+export function setWallScene(v) {
+  if (JSON.stringify(v) === JSON.stringify(around)) return; around = v; artCache.clear();
+  for (const { n } of [...v.trees, ...v.clouds]) if (!pics.has(n)) { const im = new Image(); pics.set(n, im); im.src = `/assets/map/${n}.webp`; im.decode().then(() => { im.ok = true; artCache.clear(); dispatchEvent(new Event("gz:scene")); }).catch(() => {}); }
+}
 function drawWallScene(canvas, p, rows, top) {
-  canvas.width = 400; canvas.height = rows;
-  const c = canvas.getContext("2d"), r = rng(90001 + (p + 1) * 7919);
-  const px = (x, y, col, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  const horizon = Math.max(8, top + 26);
-  const g = c.createLinearGradient(0, horizon - 200, 0, horizon); SKY.forEach((col, i) => g.addColorStop([0, 0.22, 0.48, 0.74, 0.93, 1][i], col)); c.fillStyle = g; c.fillRect(0, 0, 400, horizon);
-  for (let x = 0; x < 400; x++) {
-    const ax = x + p * 400, h = Math.round(10 + Math.sin(ax / 37) * 4 + Math.sin(ax / 13) * 2);
-    px(x, horizon - h, HILLS, 1, h);
-  }
-  const tree = (x, base, rad, dark, light, trunk) => {
-    px(x - 1, base - rad, trunk, 2, rad);
-    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
-      const d = Math.hypot(dx, dy * 1.1);
-      if (d > rad + 0.3) continue;
-      px(x + dx, base - rad * 1.6 + dy, d > rad - 1.2 ? "#1f4a2a" : dx + dy < -rad * 0.6 && r() < 0.7 ? light : dark);
-    }
-  };
-  const g0 = horizon, gr = c.createLinearGradient(0, g0, 0, rows);
-  gr.addColorStop(0, GRASS.top); gr.addColorStop(1, GRASS.bottom);
-  c.fillStyle = gr;
-  c.fillRect(0, g0, 400, rows - g0);
-  for (let i = 0; i < ((rows - g0) * 400) / 22; i++) {
-    const x = Math.floor(r() * 400), y = g0 + 1 + Math.floor(r() * (rows - g0)), t = r();
-    if (t < 0.55) { px(x, y, GRASS.dark, 1, 2); px(x + 1, y + 1, GRASS.dark); } else if (t < 0.85) px(x, y, GRASS.light); else px(x, y, GRASS.darker, 2, 1);
-  }
-  for (let i = 0; i < (((rows - g0) * 400) / 520) ; i++) {
-    const x = 2 + Math.floor(r() * 396), y = g0 + 4 + Math.floor(r() * Math.max(1, rows - g0 - 6)), col = FLOWERS[Math.floor(r() * FLOWERS.length)];
-    px(x - 1, y, col); px(x + 1, y, col); px(x, y - 1, col); px(x, y + 1, col); px(x, y, "#ffd23a");
-  }
-  for (let x = -12 + r() * 10; x < 412; x += 16 + r() * 18) tree(Math.round(x), horizon + 2, Math.round(6 + r() * 4), SCENE_TREES[0][0], SCENE_TREES[0][1], "#4a3424");
-  for (let x = -12 + r() * 14; x < 412; x += 22 + r() * 26) tree(Math.round(x), top + 18, Math.round(8 + r() * 5), SCENE_TREES[1][0], SCENE_TREES[1][1], "#5b3d22");
+  const r = paint({ W: 400, H: rows, q: FINE, s: around.unit, hz: top + around.horizon, bank: 1e6, x0: p * 400, V: around.span, soil: [{ m: "dark", r: 13, p: [[-40, top + 152], [440, top + 152]] }], roads: [], shades: [[200, top + 149, 4000, 13, 0.9]] }), x0 = p * 400;
+  canvas.width = r.w; canvas.height = r.h; const c = canvas.getContext("2d"); c.putImageData(new ImageData(new Uint8ClampedArray(r.D.buffer), r.w, r.h), 0, 0);
+  const put = (o, shift) => { const im = pics.get(o.n), x = o.x + shift - x0; if (!im || !im.ok || x + o.w / 2 < 0 || x - o.w / 2 > 400) return; c.save(); c.scale(FINE, FINE); c.translate(x, top + o.y); if (o.flip) c.scale(-1, 1); c.drawImage(im, -o.w / 2, -o.h, o.w, o.h); c.restore(); };
+  const S = around.span, n = Math.floor(x0 / S); c.imageSmoothingQuality = "high";
+  for (const k of [n - 1, n, n + 1]) around.clouds.forEach((o) => put(o, k * S)); if ("filter" in c) c.filter = "saturate(.78) brightness(1.1) contrast(.9)";
+  for (const k of [n - 1, n, n + 1]) around.trees.forEach((o) => put(o, k * S)); if ("filter" in c) c.filter = "none";
 }
 
 export const WALL_SM = 90, WALL_SKY = SKY[0], WALL_GRASS = GRASS.bottom;
 const artCache = new Map();
 export function wallArt(p) {
   if (artCache.has(p)) { const a = artCache.get(p); artCache.delete(p); artCache.set(p, a); return a; }
-  const cv = document.createElement("canvas"), rows = 147 + TALL + 2 * WALL_SM;
-  drawWallScene(cv, p, rows, WALL_SM + TALL);
-  const c = cv.getContext("2d");
-  if (p >= -1) c.drawImage(p > 0 ? wallLayer(2 + 400 * p, 400, { l: false }) : wallLayer(0, 402, { l: true }), p > 0 ? 0 : p === 0 ? -2 : 398, WALL_SM + TALL);
+  const cv = document.createElement("canvas"), rows = 147 + TALL + 2 * WALL_SM, top = WALL_SM + TALL;
+  drawWallScene(cv, p, rows, top);
+  const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+  if (p >= -1) {
+    const w = p > 0 ? wallLayer(2 + 400 * p, 400, { l: false }) : wallLayer(0, 402, { l: true }); c.drawImage(w, (p > 0 ? 0 : p === 0 ? -2 : 398) * FINE, top * FINE, w.width * FINE, w.height * FINE);
+    const spots = []; const step = 2.8 * around.unit; for (let x = p < 0 ? 398 : Math.floor((p * 400 - 14) / step) * step - p * 400; x < 414; x += step) spots.push([x, 24]); const t = skirt(400, 34, FINE, around.unit, spots, 300, true, p * 400), g = document.createElement("canvas"); g.width = t.w; g.height = t.h; g.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(t.D.buffer), t.w, t.h), 0, 0); c.drawImage(g, 0, (top + 147 - 24) * FINE);
+  }
   artCache.set(p, cv);
-  if (artCache.size > 40) artCache.delete(artCache.keys().next().value);
+  if (artCache.size > 12) artCache.delete(artCache.keys().next().value);
   return cv;
 }

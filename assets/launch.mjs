@@ -38,7 +38,7 @@ export function create({ stage, world, desk }) {
 
   /* particles */
   function open() {
-    if (cv) return; k = Math.max(1.5, g.k * 1.1); oy = g.mode === "tall" ? Math.max(0, g.pad.y - g.pad.h - innerHeight * 0.7) : 0;
+    if (cv) return; k = 1.5; oy = g.mode === "tall" ? Math.max(0, g.pad.y - g.pad.h - innerHeight * 0.7) : 0;
     const h = (g.mode === "tall" ? g.pad.y + 120 * g.s : g.H) - oy; cv = document.createElement("canvas"); cv.className = "vfx"; cv.width = Math.ceil(g.W / k); cv.height = Math.ceil(h / k);
     cv.style.cssText = `left:0;top:${oy}px;width:${cv.width * k}px;height:${cv.height * k}px;z-index:${Math.round(g.pad.zi) + 3}`; stage.append(cv); c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
   }
@@ -172,8 +172,8 @@ export function create({ stage, world, desk }) {
     try {
       if (g.pad.off) { await wait(600); return; }
       if (calm) { pad.box.animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 1 }], 2400); await wait(2400); return; }
-      /* without the Lab or its lane there is nobody to walk out, so the ship flies alone */
-      if (g.places.lab.off || g.off.has("lane")) { sound("siren", 0.4, true); if (g.mode === "tall") { scrollTo({ top: g.pad.y - g.pad.h - 120 * g.s, behavior: "smooth" }); await wait(700); cam = home(); } await wait(1600); hush("siren", 1600); await flight(); if (!dead()) await back(1500); return; }
+      /* without the Lab there is nobody to walk out, so the ship flies alone */
+      if (g.places.lab.off) { sound("siren", 0.4, true); if (g.mode === "tall") { scrollTo({ top: g.pad.y - g.pad.h - 120 * g.s, behavior: "smooth" }); await wait(700); cam = home(); } await wait(1600); hush("siren", 1600); await flight(); if (!dead()) await back(1500); return; }
       await nap(350); lab.classList.add("alarm"); sound("siren", 0.4, true); const L = g.door, tall = g.mode === "tall";
       if (tall) { scrollTo({ top: g.places.lab.y - 120, behavior: "smooth" }); await nap(700); cam = home(); }
       fly({ x: L.x + L.w, y: L.y + L.h * 0.4, z: tall ? 1.45 : 1.9 }, 1500); await nap(900); slide(true, 1100); await nap(700);
