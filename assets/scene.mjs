@@ -20,7 +20,7 @@ export const SPRITES = {
 /* Points on the sprites, as parts of their size: the billboard screen (clockwise from the top left), doors, the lift and the crew walkway. */
 export const SCREEN = [[0.2, 0.199], [0.885, 0.087], [0.885, 0.438], [0.2, 0.551]];
 export const LAB_DOOR = [0.558, 0.982], LIFT = [0.6, 0.955], WALKWAY = 0.283, HATCH = [0.7, 0.515], ROCKET_AT = -0.115;
-export const WALL_ART = [404, 147];
+export const WALL_ART = [627, 496];
 
 export function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
 const inside = (b, [x, y]) => [b.x + b.w * x, b.y + b.h * y];
@@ -32,7 +32,7 @@ function put(s, name, x, y, k = 1) {
 
 function wide(V, H) {
   const s = Math.min(H / 830, V / 1440), VX = Math.min(V, H * 2.05), x0 = (V - VX) / 2, X = (f) => x0 + f * VX, Y = (f) => f * H;
-  const at = (n, x, y, k) => put(s, n, X(x), Y(y), k), wallH = 0.22 * H, wallW = Math.min(0.31 * VX, (wallH * WALL_ART[0]) / WALL_ART[1]), wh = (wallW * WALL_ART[1]) / WALL_ART[0];
+  const at = (n, x, y, k) => put(s, n, X(x), Y(y), k), wallH = 0.425 * H, wallW = Math.min(0.318 * VX, (wallH * WALL_ART[0]) / WALL_ART[1]), wh = (wallW * WALL_ART[1]) / WALL_ART[0];
   const rocks = at("tower", 0.925, 0.8);
   return {
     mode: "wide", V, W: V, H, s, horizon: Y(0.455), river: [Y(0.905), H], person: 92 * s, speed: 112 * s,
@@ -46,8 +46,8 @@ function wide(V, H) {
     width: 30 * s, stops: ["workshop", "arcade", "lab", "signpost", "lectern", "billboard", "console"],
     props: [at("tree1", 0.492, 0.57, 0.8), at("pine", 0.79, 0.575, 0.95), at("tree2", 0.35, 0.575, 0.85), at("tree3", 0.018, 0.69), at("tree2", 1.0, 0.63), at("bush", 0.637, 0.64), at("bush", 0.348, 0.632), at("lamp", 0.487, 0.656), at("lamp", 0.8, 0.656),
       at("bench", 0.232, 0.655), at("windsock", 0.978, 0.9), at("bush", 0.196, 0.9, 0.9), at("bush", 0.585, 0.885, 0.8), at("lamp", 0.448, 0.846)],
-    clouds: [at("cloud2", 0.12, 0.2), at("cloud1", 0.36, 0.14), at("cloud3", 0.6, 0.21), at("cloud4", 0.76, 0.1), at("cloud1", 0.99, 0.24, 0.8)],
-    sun: at("sun", 0.47, 0.185), boats: [at("sailboat", 0.2, 0.995, 0.8)], gull: at("gull", 0.968, 0.972), kayaks: [[X(0.735), Y(0.97)], [X(0.868), Y(0.982)], [X(0.335), Y(0.976)]],
+    clouds: [at("cloud2", 0.3, 0.16, 0.8), at("cloud4", 0.4, 0.27), at("cloud3", 0.6, 0.21), at("cloud4", 0.76, 0.1), at("cloud1", 0.99, 0.24, 0.8)],
+    sun: at("sun", 0.46, 0.17), boats: [at("sailboat", 0.2, 0.995, 0.8)], gull: at("gull", 0.968, 0.972), kayaks: [[X(0.735), Y(0.97)], [X(0.868), Y(0.982)], [X(0.335), Y(0.976)]],
     crew: [[0.728, 0.69], [0.79, 0.715], [0.83, 0.838], [0.9, 0.842]],
     pets: { cat: [0.2, 0.33, 0.6, 0.64], dropsik: [0.3, 0.62, 0.73, 0.78], kropka: [0.83, 0.96, 0.79, 0.83], goat: [0.03, 0.06, 0.6, 0.66] }, px: X, py: Y,
   };
@@ -56,20 +56,20 @@ function wide(V, H) {
 function tall(V, view) {
   const f = V / 390, s = 0.72 * f, X = (x) => x * f, at = (n, x, y, k) => put(s, n, X(x), X(y), k), wallW = X(358), wh = (wallW * WALL_ART[1]) / WALL_ART[0];
   return {
-    mode: "tall", V, W: V, H: X(1990), s, horizon: X(268), river: [X(1870), X(1990)], person: 92 * s, speed: 80 * f, view,
+    mode: "tall", V, W: V, H: X(2150), s, horizon: X(268), river: [X(2030), X(2310)], person: 92 * s, speed: 80 * f, view,
     places: {
       signpost: at("signpost", 72, 408), arcade: at("arcade", 118, 700), workshop: at("workshop", 270, 892), billboard: at("billboard", 112, 1112), lab: at("lab", 284, 1230),
-      tower: at("tower", 168, 1510), console: at("console", 270, 1490), lectern: at("lectern", 338, 1590), dock: at("dock", 120, 1930),
+      tower: at("tower", 168, 1510), console: at("console", 270, 1490), lectern: at("lectern", 338, 1590), dock: at("dock", 120, 2090),
     },
-    wall: { x: X(16), y: X(1726) - wh, w: wallW, h: wh }, robot: { x: X(294), y: X(466), k: 1.12 },
-    path: [[-10, 440], [110, 436], [200, 470], [232, 560], [226, 690], [190, 730], [100, 738], [52, 780], [60, 880], [120, 926], [240, 924], [330, 936], [350, 1010], [300, 1130], [200, 1170], [190, 1250], [230, 1268], [300, 1270], [350, 1330], [330, 1500], [250, 1530], [120, 1540], [60, 1600], [50, 1752], [120, 1772], [400, 1776]].map(([x, y]) => [X(x), X(y)]),
-    spurs: [[[84, 1760], [80, 1830], [74, 1890]], [[284, 1236], [286, 1268]], [[120, 1500], [130, 1538]]].map((l) => l.map(([x, y]) => [X(x), X(y)])),
+    wall: { x: X(16), y: X(1886) - wh, w: wallW, h: wh }, robot: { x: X(294), y: X(466), k: 1.12 },
+    path: [[-10, 440], [110, 436], [200, 470], [232, 560], [226, 690], [190, 730], [100, 738], [52, 780], [60, 880], [120, 926], [240, 924], [330, 936], [350, 1010], [300, 1130], [200, 1170], [190, 1250], [230, 1268], [300, 1270], [350, 1330], [330, 1500], [250, 1530], [120, 1540], [60, 1600], [50, 1912], [120, 1932], [400, 1936]].map(([x, y]) => [X(x), X(y)]),
+    spurs: [[[84, 1920], [80, 1990], [74, 2050]], [[284, 1236], [286, 1268]], [[120, 1500], [130, 1538]]].map((l) => l.map(([x, y]) => [X(x), X(y)])),
     width: 28 * s, stops: ["signpost", "arcade", "workshop", "billboard", "lab", "console", "lectern"],
     props: [at("tree1", 372, 384, 0.8), at("tree2", 20, 560, 0.8), at("tree3", 330, 660), at("bush", 356, 742), at("lamp", 246, 720), at("pine", 24, 900, 0.8), at("lamp", 152, 902), at("bush", 214, 1088), at("tree2", 372, 1090, 0.7), at("bush", 28, 1216), at("lamp", 196, 1232),
-      at("windsock", 26, 1470), at("tree1", 372, 1400, 0.7), at("bench", 262, 1812), at("bush", 284, 1600), at("tree3", 366, 1822, 0.62), at("bush", 196, 1830)],
-    clouds: [at("cloud2", 80, 190, 0.9), at("cloud1", 262, 150, 0.8), at("cloud4", 340, 232)], sun: at("sun", 328, 130, 0.9), boats: [at("sailboat", 356, 1986, 0.7)], gull: at("gull", 20, 1984), kayaks: [[X(296), X(1924)], [X(212), X(1968)], [X(92), X(1980)]],
+      at("windsock", 26, 1470), at("tree1", 372, 1400, 0.7), at("bench", 262, 1972), at("bush", 250, 1592, 0.8), at("tree3", 366, 1982, 0.62), at("bush", 196, 1990)],
+    clouds: [at("cloud2", 80, 190, 0.9), at("cloud1", 262, 150, 0.8), at("cloud4", 340, 232)], sun: at("sun", 328, 130, 0.9), boats: [at("sailboat", 356, 2146, 0.7)], gull: at("gull", 20, 2144), kayaks: [[X(296), X(2084)], [X(212), X(2128)], [X(92), X(2140)]],
     crew: [[0.74, 1272], [0.89, 1330], [0.86, 1490], [0.66, 1546]],
-    pets: { cat: [0.45, 0.8, 1738, 1750], dropsik: [0.25, 0.6, 1560, 1600], kropka: [0.5, 0.8, 1500, 1520], goat: [0.1, 0.5, 790, 830] }, px: (x) => x * V, py: X,
+    pets: { cat: [0.45, 0.8, 1898, 1910], dropsik: [0.25, 0.6, 1560, 1600], kropka: [0.5, 0.8, 1500, 1520], goat: [0.1, 0.5, 790, 830] }, px: (x) => x * V, py: X,
   };
 }
 

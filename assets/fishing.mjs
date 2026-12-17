@@ -102,7 +102,7 @@ export function create({ stage, desk }) {
     state = "bite"; float.classList.add("bite"); window.gzRipple(at[0], at[1], 70 * g.s); emit("gz:bite");
     const ok = await new Promise((res) => { hooked = res; setTimeout(() => res(false), 1400); });
     if (me !== run) return;
-    if (!ok) { clear(); emit("gz:fish", "miss"); say(`<p class="big">It got away</p><p>Click anywhere as soon as the float dips.</p>`, "Try again"); return; }
+    if (!ok) { clear(); emit("gz:fish", "miss"); return; }
     window.gzRipple(at[0], at[1], 80 * g.s);
     await fly(at.slice(), tip(), 420, g.person * 0.5);
     clear(); show(pickFish());
@@ -151,6 +151,7 @@ export function create({ stage, desk }) {
   }
 
   async function records() {
+    const here = desk.find("fishing"); if (here && here.classList.contains("is-out")) return;
     const b = say(`<p class="big">Biggest catches</p><table class="fish-top"><tbody><tr><td>Loading...</td></tr></tbody></table>`, "Go fishing");
     const list = await top();
     if (!b.isConnected) return;

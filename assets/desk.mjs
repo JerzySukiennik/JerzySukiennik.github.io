@@ -133,6 +133,17 @@ async function extra(id) {
   show(el);
 }
 
+/* windows move by their title bar */
+wins.addEventListener("pointerdown", (e) => {
+  const bar = e.target.closest(".tb"), w = bar && bar.closest(".win");
+  if (!w || geo.mode === "tall" || e.button || e.target.closest("button,a")) return;
+  const [px, py] = (w.style.translate || "0px 0px").split(" ").map(parseFloat), r = w.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+  bar.setPointerCapture(e.pointerId);
+  const move = (m) => { const dx = Math.max(90 - r.right, Math.min(innerWidth - 90 - r.left, m.clientX - x0)), dy = Math.max(-r.top, Math.min(innerHeight - 100 - r.top, m.clientY - y0)); w.style.translate = `${px + dx}px ${(py || 0) + dy}px`; };
+  const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", up); };
+  bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up); bar.addEventListener("pointercancel", up);
+});
+
 /* start menu */
 function menu(open) {
   if (startMenu.hidden === !open) return;
@@ -157,7 +168,7 @@ const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs
 const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
 let camA = null;
 function camera(inward) {
-  const w = geo.wall, hole = mural.hole(), f = mural.entry(hole), face = { x: w.x + (w.w * 2) / 404, y: w.y + (w.h * 13) / 147, w: (w.w * 400) / 404 };
+  const w = geo.wall, hole = mural.hole(), f = mural.entry(hole), u = w.w / 627, face = { x: w.x + 2 * u, y: w.y + 362 * u, w: 400 * u };
   const wr = world.getBoundingClientRect(), T = world.style.transform; world.style.transform = "none"; const base = world.getBoundingClientRect(); world.style.transform = T;
   const s = (f.ppu * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
   const fx = face.x + face.w / 2, fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 620, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
@@ -208,7 +219,6 @@ document.addEventListener("click", (e) => {
     ["[data-start]", () => menu(startMenu.hidden)], ["[data-close]", close], ["[data-rocket]", (x) => data().then((d) => { const r = d.rockets.fleet.find((q) => q.id === x.dataset.rocket); if (r) show(winOf("rocket-" + r.id) || make({ id: "rocket-" + r.id, sec: "rockets", title: r.name, cls: "w-project", back: ["/rockets/", "Rockets"], body: V.rocketBody(d, r.id) })); })],
     ["[data-mascot]", () => { const off = store("gzowoAvatarOff") === "1"; store("gzowoAvatarOff", off ? "0" : "1"); menu(false); run("jurek", "set", off); }]].find(([s]) => hit(s));
   if (act) { e.preventDefault(); const el = hit(act[0]); if (!hit("[data-start]")) menu(false); act[1](el); return; }
-  if (current() && !hit(".win") && !hit(".chat") && hit("#world")) close();
 });
 const extra2 = (id) => (id === "reviews" ? (menu(false), show(winOf("reviews"))) : extra(id));
 document.addEventListener("keydown", (e) => {

@@ -13,11 +13,10 @@ export function create({ stage, desk }) {
   const btn = document.createElement("button");
   btn.type = "button"; btn.className = "spot sm robot"; btn.dataset.robot = ""; btn.setAttribute("aria-label", "Need help? Ask the robot"); btn.setAttribute("aria-expanded", "false");
   stage.append(btn);
-  sheet("robot").then((S) => { sp = new Sprite(S, btn, "bot"); sp.play("hi", 14); hi = 2; if (g) place(); btn.classList.add("on"); run(); });
+  sheet("robot").then((S) => { sp = new Sprite(S, btn, "bot"); sp.play("hi", 11); hi = 1; if (g) place(); btn.classList.add("on"); run(); });
   function run() { clearTimeout(loop); if (!sp || calm || document.hidden || !seen || document.documentElement.classList.contains("painting")) return; const n = performance.now(); sp.step(Math.min(0.2, (n - t) / 1000)); t = n; if (hi && sp.anim === "hi" && sp.t >= sp.a.n * hi) { hi = 0; sp.play("idle", 9); } loop = setTimeout(run, 70); }
   new IntersectionObserver((l) => { seen = l[0].isIntersecting; run(); }).observe(btn);
   document.addEventListener("visibilitychange", run); addEventListener("gz:wall", () => setTimeout(run));
-  btn.addEventListener("pointerenter", () => { if (sp) { sp.play("hi", 14); hi = 2; } });
   function place() { const a = sp.S.a.idle, k = (g.person / 64) * 1.02 * g.robot.k; sp.scale(k); const w = a.w * k, h = a.h * k; btn.style.cssText = `left:${g.robot.x - w / 2}px;top:${g.robot.y - h + 4 * k}px;width:${w}px;height:${h}px;z-index:${Math.round(g.robot.y)}`; sp.el.style.transform = ""; }
 
   function link(p, text) {
@@ -33,7 +32,7 @@ export function create({ stage, desk }) {
     const wait = bubble("bot", ""); wait.classList.add("typing"); wait.innerHTML = "<i></i><i></i><i></i>";
     let out = "";
     try { const r = await fetch(URL_, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: hist.slice(-8) }) }), d = await r.json(); out = d.reply; if (r.ok && out) hist.push({ role: "assistant", content: out }); else hist.pop(); } catch (e) { hist.pop(); out = "I could not get through. Check your connection and ask again."; }
-    wait.remove(); bubble("bot", out || "That did not work. Ask me again in a moment."); if (sp) { sp.play("hi", 14); hi = 1; }
+    wait.remove(); bubble("bot", out || "That did not work. Ask me again in a moment."); if (sp) { sp.play("hi", 11); hi = 1; }
     try { sessionStorage.setItem("gl-chat", JSON.stringify(hist.slice(-12))); } catch (e) {}
     busy = false; box.classList.remove("busy");
   }

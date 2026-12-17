@@ -24,8 +24,8 @@ const FAR = DEV ? "muralWallDev" : "muralWall", FAR_BIN = DEV ? "muralWallTrashD
 const pathOf = (p) => FAR + "/" + p, binOf = (p) => FAR_BIN + "/" + p;
 const MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
 const TOUCH = matchMedia("(pointer: coarse)").matches;
-const topAt = (x) => (x < 2000 ? -36 : -UPH);
-const TOP = 0, WX = 1000, WY = 323, SX = 2, UPH = 877;
+const topAt = () => -UPH;
+const TOP = -877, WX = 1000, WY = 323, SX = 2, UPH = 877;
 const MAX_POINTS = 150, MAX_POSTS = 400, MAX_MINE = 600, TICK = 33, DRIP = 14, SPEED = 1100, LEAD = 110, BACK = 150;
 const RB = 2, TS = 512, MAXZ = 2 ** 30, MINZ = 0.2, ART = 2.5, ARTY = 323 / 129;
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘Z" : "Ctrl+Z";
@@ -782,11 +782,8 @@ function wallClip(op, v) {
 const brushOf = (op) => (op.k === "e" ? (op.h === "roller" ? roller : rubber) : op.k === "c" ? chalk : op.c === "bands" ? bands : op.c[0] === "n" ? neon : sprayer);
 const reachOf = (op, v) => op.w * v.r * (op.k === "e" ? 0.6 : op.c === "bands" || (op.c && op.c[0] === "n") ? 4.5 : 3.4) + 6;
 function wallRect(c, v) {
-  const W = c.canvas.width, H = c.canvas.height, X = (x) => clamp((x - v.x0) * v.r, -2, W + 2), Y = (y) => clamp((y - v.y0) * v.r, -2, H + 2);
-  c.beginPath();
-  c.rect(X(0), Y(-32), X(2000) - X(0), Y(WY) - Y(-32));
-  c.rect(X(2000), Y(-UPH), W + 2 - X(2000), Y(WY) - Y(-UPH));
-  c.clip();
+  const W = c.canvas.width, H = c.canvas.height, L = clamp(-v.x0 * v.r, -2, W + 2), T = clamp((-UPH - v.y0) * v.r, -2, H + 2), B = clamp((WY - v.y0) * v.r, -2, H + 2);
+  c.beginPath(); c.rect(L, T, W + 2 - L, B - T); c.clip();
 }
 function painterFor(op, c, v, mode = "wall", alive) {
   const inner = innerPainter(op, c, v, mode, alive);
@@ -820,7 +817,7 @@ const at = (op, i, v) => [(op.p * WX + op.d[i] - v.x0) * v.r, (op.d[i + 1] - v.y
 export function paintOp(op, c, v, mode = "wall", alive) {
   if (op.w * v.r < 0.25) return;
   if (!op.mask && mode !== "wall") return;
-  if (!op.bb || op.bb[0] < 0 || op.bb[1] < (op.p < 3 ? -32 : -UPH) || op.bb[3] > WY) { c.save(); wallRect(c, v); paintIn(op, c, v, mode, alive); c.restore(); reset(c); return; }
+  if (!op.bb || op.bb[0] < 0 || op.bb[1] < -UPH || op.bb[3] > WY) { c.save(); wallRect(c, v); paintIn(op, c, v, mode, alive); c.restore(); reset(c); return; }
   paintIn(op, c, v, mode, alive);
 }
 function paintIn(op, c, v, mode, alive) {
@@ -901,7 +898,7 @@ export function createMural(el, opts) {
   let ink = null, who = null, inkRaf = 0, liveSrc = null, liveTree = {}, liveTimer = 0, head = "std", canCursor = true;
   let wallKinds = {}, wallMats = {}, kindPick = null, matBox = null, matEl = null, colPop = null, recent = RECENT0.slice(), recentKey = "", sampling = false, cpHsv = [0, 1, 1], cpOld = "#ff0000", sv = null, hu = null, hexIn = null;
   function tile(p, cv) {
-    const r = p < 2 ? 1.5 : 0.75;
+    const r = 1;
     cv.width = Math.round(WX * r); cv.height = Math.round((WY - TOP) * r);
     cv.style.setProperty("--p", p);
     if (!cv.parentNode) el.append(cv);
@@ -909,7 +906,7 @@ export function createMural(el, opts) {
     tiles.set(p, t);
     return t;
   }
-  tile(0, home);
+  tile(0, home); tile(1, document.createElement("canvas"));
 
   try {
     rainbow = localStorage.getItem("gl-rainbow") === "1";
@@ -1009,7 +1006,7 @@ export function createMural(el, opts) {
       t.c.drawImage(j.back, 0, 0);
       reset(t.c);
       t.last = j.list.length ? j.list[j.list.length - 1].id : "";
-      if (!t.shown && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; const im = el.parentNode.querySelector("img.spr"); if (im) im.src = "/assets/wall/bare.webp"; }
+      if (!t.shown && !t.p && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; const im = el.parentNode.querySelector("img.spr"); if (im) im.src = "/assets/wall/bare.webp"; }
       if (t.dirty) redraw(t);
     }
     pumpRaf = busy || [...tiles.values()].some((t) => t.job) ? requestAnimationFrame(pump) : 0;
@@ -3227,10 +3224,10 @@ export function createMural(el, opts) {
   });
   addEventListener("pagehide", () => { if (active) leaveLive(); });
 
-  /* Where the wall stands when you arrive: the same low stretch you clicked on the map, ready to paint. */
+  /* Where the wall stands when you arrive: all twelve meters of it, just like on the map. */
   function entry(h) {
-    const ppu = Math.max(Math.min((h.height * 0.66) / WY, (h.width * 0.92) / WX), (h.height * 0.42) / WY);
-    return { ppu, left: Math.max(14, Math.min(LEAD * ppu * 0.5, (h.width - WX * ppu) / 2)), top: h.height * 0.83 - WY * ppu };
+    const ppu = Math.max((h.height * 0.84) / (WY + UPH), (h.width * 0.9) / 1560);
+    return { ppu, left: Math.max(12, (h.width - 1560 * ppu) / 2), top: h.height * 0.92 - WY * ppu };
   }
 
   return {

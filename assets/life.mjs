@@ -14,7 +14,7 @@ const FISH = pix([["..LLLL...", ".XXXXXE.T", "XXXXXXXTT", ".DDDDDD.T", "..DDDD..
 export function createLife({ world, stage }) {
   const sky = document.createElement("div"), low = document.createElement("div");
   sky.className = "life-sky"; low.className = "life"; sky.setAttribute("aria-hidden", "true"); low.setAttribute("aria-hidden", "true");
-  world.insertBefore(sky, stage); stage.append(low);
+  world.insertBefore(sky, world.querySelector(".spot-wall") || stage); stage.append(low);
   let g = null;
   const add = (host, cls, b, css = "") => { const e = document.createElement("i"); e.className = cls; e.style.cssText = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;${css}`; host.append(e); return e; };
   const img = (n) => `background-image:url(/assets/map/${n}.webp);`;
