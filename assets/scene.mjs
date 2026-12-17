@@ -15,7 +15,7 @@ export const SPRITES = {
   lectern: { w: 137, h: 216, t: 98 }, signpost: { w: 204, h: 248, t: 118 }, bench: { w: 169, h: 140, t: 62 }, lamp: { w: 59, h: 268, t: 130 },
   tree1: { w: 510, h: 524, t: 262 }, tree2: { w: 307, h: 540, t: 262 }, tree3: { w: 393, h: 356, t: 172 }, pine: { w: 341, h: 600, t: 296 }, bush: { w: 203, h: 140, t: 60 },
   dock: { w: 590, h: 164, t: 78 }, sailboat: { w: 245, h: 300, t: 138 }, gull: { w: 83, h: 96, t: 42 },
-  cloud1: { w: 301, h: 168, t: 82 }, cloud2: { w: 317, h: 236, t: 112 }, cloud3: { w: 448, h: 124, t: 58 }, cloud4: { w: 198, h: 92, t: 42 }, sun: { w: 184, h: 184, t: 88 }, mount: { w: 396, h: 176, t: 88 }, kayak1: { w: 332, h: 60, t: 30 }, kayak2: { w: 343, h: 60, t: 30 },
+  cloud1: { w: 301, h: 168, t: 82 }, cloud2: { w: 317, h: 236, t: 112 }, cloud3: { w: 448, h: 124, t: 58 }, cloud4: { w: 198, h: 92, t: 42 }, sun: { w: 184, h: 184, t: 88 }, mount: { w: 396, h: 176, t: 88 }, kayak3: { w: 346, h: 62, t: 31 }, kayak1: { w: 332, h: 60, t: 30 }, kayak2: { w: 343, h: 60, t: 30 },
 };
 /* Points on the sprites, as parts of their size: the billboard screen (clockwise from the top left), doors, the lift and the crew walkway. */
 export const SCREEN = [[0.2, 0.199], [0.885, 0.087], [0.885, 0.438], [0.2, 0.551]];
@@ -47,7 +47,7 @@ function wide(V, H) {
     props: [at("tree1", 0.492, 0.57, 0.8), at("pine", 0.79, 0.575, 0.95), at("tree2", 0.35, 0.575, 0.85), at("tree3", 0.018, 0.69), at("tree2", 1.0, 0.63), at("bush", 0.637, 0.64), at("bush", 0.348, 0.632), at("lamp", 0.487, 0.656), at("lamp", 0.8, 0.656),
       at("bench", 0.232, 0.655), at("windsock", 0.978, 0.9), at("bush", 0.196, 0.9, 0.9), at("bush", 0.585, 0.885, 0.8), at("lamp", 0.448, 0.846)],
     clouds: [at("cloud2", 0.12, 0.2), at("cloud1", 0.36, 0.14), at("cloud3", 0.6, 0.21), at("cloud4", 0.76, 0.1), at("cloud1", 0.99, 0.24, 0.8)],
-    sun: at("sun", 0.47, 0.185), boats: [at("sailboat", 0.2, 0.995, 0.8)], gull: at("gull", 0.968, 0.972), kayaks: [[X(0.735), Y(0.97)], [X(0.868), Y(0.982)]],
+    sun: at("sun", 0.47, 0.185), boats: [at("sailboat", 0.2, 0.995, 0.8)], gull: at("gull", 0.968, 0.972), kayaks: [[X(0.735), Y(0.97)], [X(0.868), Y(0.982)], [X(0.335), Y(0.976)]],
     crew: [[0.728, 0.69], [0.79, 0.715], [0.83, 0.838], [0.9, 0.842]],
     pets: { cat: [0.2, 0.33, 0.6, 0.64], dropsik: [0.3, 0.62, 0.73, 0.78], kropka: [0.83, 0.96, 0.79, 0.83], goat: [0.03, 0.06, 0.6, 0.66] }, px: X, py: Y,
   };
@@ -67,7 +67,7 @@ function tall(V, view) {
     width: 28 * s, stops: ["signpost", "arcade", "workshop", "billboard", "lab", "console", "lectern"],
     props: [at("tree1", 372, 384, 0.8), at("tree2", 20, 560, 0.8), at("tree3", 330, 660), at("bush", 356, 742), at("lamp", 246, 720), at("pine", 24, 900, 0.8), at("lamp", 152, 902), at("bush", 214, 1088), at("tree2", 372, 1090, 0.7), at("bush", 28, 1216), at("lamp", 196, 1232),
       at("windsock", 26, 1470), at("tree1", 372, 1400, 0.7), at("bench", 262, 1812), at("bush", 284, 1600), at("tree3", 366, 1822, 0.62), at("bush", 196, 1830)],
-    clouds: [at("cloud2", 80, 190, 0.9), at("cloud1", 262, 150, 0.8), at("cloud4", 340, 232)], sun: at("sun", 328, 130, 0.9), boats: [at("sailboat", 356, 1986, 0.7)], gull: at("gull", 20, 1984), kayaks: [[X(296), X(1924)], [X(212), X(1968)]],
+    clouds: [at("cloud2", 80, 190, 0.9), at("cloud1", 262, 150, 0.8), at("cloud4", 340, 232)], sun: at("sun", 328, 130, 0.9), boats: [at("sailboat", 356, 1986, 0.7)], gull: at("gull", 20, 1984), kayaks: [[X(296), X(1924)], [X(212), X(1968)], [X(92), X(1980)]],
     crew: [[0.74, 1272], [0.89, 1330], [0.86, 1490], [0.66, 1546]],
     pets: { cat: [0.45, 0.8, 1738, 1750], dropsik: [0.25, 0.6, 1560, 1600], kropka: [0.5, 0.8, 1500, 1520], goat: [0.1, 0.5, 790, 830] }, px: (x) => x * V, py: X,
   };
@@ -95,7 +95,7 @@ export function layoutScene(V, H, phone) {
   const M = SPRITES.mount, mh = M.t * s, mw = (mh * M.w) / M.h; g.mount = { sprite: "mount", x: rx + w * 0.49 - mw * 0.5, y: ry + h * 0.935 - mh * 0.16, w: mw, h: mh, z: T.base - 7 };
   g.crew = { door: inside(g.places.lab, LAB_DOOR), lift: inside(T, LIFT), floor: floor - 2 * s, hatch: hx, route: g.crew.map((q) => [g.px(q[0]), g.py(q[1])]) };
   const d = g.places.dock, deck = d.y + d.h * 0.36;
-  g.pier = { s: near(g.spurs[0][0]), down: [...g.spurs[0], [d.x + d.w * 0.2, deck]], end: [d.x + d.w * 0.82, deck], deck };
+  g.pier = { s: near(g.spurs[0][0]), down: [...g.spurs[0], [d.x + d.w * 0.2, deck]], end: [d.x + d.w * 0.82, deck], near: [d.x + d.w * 0.2, deck], deck };
   return g;
 }
 

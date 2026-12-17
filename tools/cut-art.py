@@ -6,7 +6,7 @@ SRC, OUT = sys.argv[1:3]
 # picture -> (sprite, height on the plot where a person is 92)
 A = {"About-us": ("signpost", 124), "Arcade": ("arcade", 300), "Bench": ("bench", 70), "Cinema": ("billboard", 250), "Cloud2": ("cloud2", 118), "Lab": ("lab", 262), "Lectern": ("lectern", 108), "Light": ("lamp", 134),
      "Print": ("workshop", 172), "Rocket-stand": ("tower", 480), "Rocket": ("rocket", 440), "Start-button": ("console", 92), "apple-tree": ("tree3", 178), "big-tree": ("tree1", 262), "bird": ("gull", 48), "boat": ("sailboat", 150),
-     "bush": ("bush", 70), "cloud": ("cloud1", 84), "cloud4": ("cloud3", 62), "cloud5": ("cloud4", 46), "dock": ("dock", 82), "tall-tree": ("pine", 300), "white-tree": ("tree2", 270), "wind-control": ("windsock", 138), "kayak-orange": ("kayak1", 30), "kayak-teal": ("kayak2", 30), "sun": ("sun", 92), "mount": ("mount", 88)}
+     "bush": ("bush", 70), "cloud": ("cloud1", 84), "cloud4": ("cloud3", 62), "cloud5": ("cloud4", 46), "dock": ("dock", 82), "tall-tree": ("pine", 300), "white-tree": ("tree2", 270), "wind-control": ("windsock", 138), "kayak-orange": ("kayak1", 30), "kayak-teal": ("kayak2", 30), "kayak-white": ("kayak3", 31), "sun": ("sun", 92), "mount": ("mount", 88)}
 def comps(m):
     """label connected parts of a boolean mask (small flood fill on a reduced copy)"""
     h, w = m.shape; lab = np.zeros((h, w), int); n = 0; sizes = [0]
