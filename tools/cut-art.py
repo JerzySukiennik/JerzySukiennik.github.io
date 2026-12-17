@@ -41,6 +41,6 @@ for f in sorted(os.listdir(SRC)):
     h = min(o.height, round(t * 2)); w = round(o.width * h / o.height)
     o = o.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
     al = np.asarray(o).copy(); al[..., 3] = np.where(al[..., 3] < 24, 0, al[..., 3]); o = Image.fromarray(al, "RGBA")
-    o.save(os.path.join(OUT, name + ".webp"), "WEBP", quality=84, alpha_quality=90, method=6)
+    o.save(os.path.join(OUT, name + ".webp"), "WEBP", quality=76, alpha_quality=80, method=6)
     meta[name] = {"w": w, "h": h, "t": t}; print(name, w, h, os.path.getsize(os.path.join(OUT, name + ".webp")) // 1024, "KB")
 print(json.dumps(meta))

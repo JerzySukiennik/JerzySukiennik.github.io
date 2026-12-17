@@ -24,6 +24,7 @@ const FAR = DEV ? "muralWallDev" : "muralWall", FAR_BIN = DEV ? "muralWallTrashD
 const pathOf = (p) => FAR + "/" + p, binOf = (p) => FAR_BIN + "/" + p;
 const MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
 const TOUCH = matchMedia("(pointer: coarse)").matches;
+const topAt = (x) => (x < 2000 ? -36 : -UPH);
 const TOP = 0, WX = 1000, WY = 323, SX = 2, UPH = 877;
 const MAX_POINTS = 150, MAX_POSTS = 400, MAX_MINE = 600, TICK = 33, DRIP = 14, SPEED = 1100, LEAD = 110, BACK = 150;
 const RB = 2, TS = 512, MAXZ = 2 ** 30, MINZ = 0.2, ART = 2.5, ARTY = 323 / 129;
@@ -781,8 +782,11 @@ function wallClip(op, v) {
 const brushOf = (op) => (op.k === "e" ? (op.h === "roller" ? roller : rubber) : op.k === "c" ? chalk : op.c === "bands" ? bands : op.c[0] === "n" ? neon : sprayer);
 const reachOf = (op, v) => op.w * v.r * (op.k === "e" ? 0.6 : op.c === "bands" || (op.c && op.c[0] === "n") ? 4.5 : 3.4) + 6;
 function wallRect(c, v) {
-  const W = c.canvas.width, H = c.canvas.height, L = clamp(-v.x0 * v.r, -2, W + 2), T = clamp((-UPH - v.y0) * v.r, -2, H + 2), B = clamp((WY - v.y0) * v.r, -2, H + 2);
-  c.beginPath(); c.rect(L, T, W + 2 - L, B - T); c.clip();
+  const W = c.canvas.width, H = c.canvas.height, X = (x) => clamp((x - v.x0) * v.r, -2, W + 2), Y = (y) => clamp((y - v.y0) * v.r, -2, H + 2);
+  c.beginPath();
+  c.rect(X(0), Y(-32), X(2000) - X(0), Y(WY) - Y(-32));
+  c.rect(X(2000), Y(-UPH), W + 2 - X(2000), Y(WY) - Y(-UPH));
+  c.clip();
 }
 function painterFor(op, c, v, mode = "wall", alive) {
   const inner = innerPainter(op, c, v, mode, alive);
@@ -816,7 +820,7 @@ const at = (op, i, v) => [(op.p * WX + op.d[i] - v.x0) * v.r, (op.d[i + 1] - v.y
 export function paintOp(op, c, v, mode = "wall", alive) {
   if (op.w * v.r < 0.25) return;
   if (!op.mask && mode !== "wall") return;
-  if (!op.bb || op.bb[0] < 0 || op.bb[1] < -UPH || op.bb[3] > WY) { c.save(); wallRect(c, v); paintIn(op, c, v, mode, alive); c.restore(); reset(c); return; }
+  if (!op.bb || op.bb[0] < 0 || op.bb[1] < (op.p < 3 ? -32 : -UPH) || op.bb[3] > WY) { c.save(); wallRect(c, v); paintIn(op, c, v, mode, alive); c.restore(); reset(c); return; }
   paintIn(op, c, v, mode, alive);
 }
 function paintIn(op, c, v, mode, alive) {
@@ -1819,7 +1823,7 @@ export function createMural(el, opts) {
   function maskNow(p, z, reach = 0) {
     const e = Math.max(60, reach), near = (q) => q.bb[2] >= p * WX - e && q.bb[0] <= (p + 1) * WX + e;
     const ts = tapes.filter(near), ss = sheets.filter(near);
-    if (!ts.length && !ss.length && !gz) return null;
+    if (!ts.length && !ss.length) return null;
     const s = 2 ** z, b = p * WX, q = (poly) => poly.map((n, i) => Math.round((i % 2 ? n : n - b) * s) / s), tp = [], ids = [], sh = [];
     ts.forEach((t) => { if (t.stuck) { tp.push(q(t.stuck)); ids.push(t.id); } });
     ts.forEach((t) => { if (t.flap) { tp.push(q(t.flap)); ids.push(t.tag); } });
@@ -2006,7 +2010,7 @@ export function createMural(el, opts) {
     if (!on) return;
     q.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
     if (q.shownC !== q.c) { q.shownC = q.c; q.el.firstChild.style.background = mateBg(q.c); }
-    const n = q.name || "anon";
+    const n = q.name || "guest";
     if (q.shownN !== n) { q.shownN = n; q.el.lastChild.textContent = n; }
   }
   const placeMates = () => others.forEach(placeMate);
@@ -2629,7 +2633,7 @@ export function createMural(el, opts) {
   }
 
   function sample(ux, uy) {
-    const x = live.p ? ux - live.p * WX : Math.max(0, ux), y = clamp(uy, -UPH, WY);
+    const x = live.p ? ux - live.p * WX : Math.max(0, ux), y = clamp(uy, topAt(ux), WY);
     if (x < 0 || x > WX) {
       const n = live.d.length, px = live.d[n - 2], py = live.d[n - 1], edge = x < 0 ? 0 : WX;
       const ey = py + ((y - py) * (edge - px)) / (x - px);
@@ -2647,7 +2651,7 @@ export function createMural(el, opts) {
   function step() {
     if (!live || !client) return;
     const [ux, uy] = wallPoint(...client), n = live.d.length;
-    if (Math.hypot(ux - live.p * WX - live.d[n - 2], clamp(uy, -UPH, WY) - live.d[n - 1]) >= 2 / Z) sample(ux, uy);
+    if (Math.hypot(ux - live.p * WX - live.d[n - 2], clamp(uy, topAt(ux), WY) - live.d[n - 1]) >= 2 / Z) sample(ux, uy);
   }
 
   function hold() {
@@ -2833,7 +2837,7 @@ export function createMural(el, opts) {
       grp("Size", `<input type="range" min="0" max="${SIZE_TOP}" step="0.05" data-size aria-label="Brush size"><span class="rb-dot"><i data-dot></i></span>`, " rb-size") +
       grp("Color", `<button type="button" class="rb-b rb-cur" data-colbtn title="Pick any color"><i data-cur></i><span>Color ▾</span></button><span class="rb-rec" data-recent></span>`) +
       grp("History", rbB("data-undo", ICONS.undo, "Undo", `Take back your last stroke (${UNDO_KEY})`) + rbB("data-redo", ICONS.redo, "Redo", `Put it back (Shift+${UNDO_KEY})`) + rbB("data-lapse", ICONS.lapse, "Replay", "Timelapse: watch this part of the wall get painted")) +
-      grp("View", rbB('data-zoom="in"', ICONS.zin, "Zoom in", "Zoom in (E or the wheel)") + rbB('data-zoom="out"', ICONS.zout, "Zoom out", "Zoom out (Q or the wheel)") + (TOUCH ? "" : rbB("data-cancur", ICONS.cancur, "Can cursor", "Show a spray can next to the brush"))) +
+      grp("View", rbB('data-zoom="in"', ICONS.zin, "Zoom in", "Zoom in (E or the wheel)") + rbB('data-zoom="out"', ICONS.zout, "Zoom out", "Zoom out (Q or the wheel)")) +
       `</div><div class="pt-mid"><div class="pt-hole">` +
       `<div class="pt-lapse" role="status" hidden><span class="pt-lapse-d" data-lapse-date></span><span class="pt-bar"><i></i></span><button class="btn" type="button" data-lapse-stop>Stop</button></div></div></div>` +
       `<footer class="stb"><span data-where>The start of the wall</span><span data-hint>${HINTS.paint}</span><span class="stb-act"><button class="btn" type="button" data-pt-close>Back to the map</button></span></footer>`;
@@ -3000,7 +3004,7 @@ export function createMural(el, opts) {
       if (tool === "stencil") { grabSheet(e); return; }
       if (posted >= MAX_POSTS) { flash("THAT IS ENOUGH ART FOR ONE VISIT"); return; }
       const [ux, uy] = wallPoint(e.clientX, e.clientY);
-      if (ux < 0 || uy < -UPH || uy > WY) return;
+      if (ux < 0 || uy < topAt(ux) || uy > WY) return;
       try { view.setPointerCapture(e.pointerId); } catch (err) {}
       gesture = { id: e.pointerId, t0: performance.now() };
       redo.length = 0;
@@ -3223,16 +3227,24 @@ export function createMural(el, opts) {
   });
   addEventListener("pagehide", () => { if (active) leaveLive(); });
 
+  /* Where the wall stands when you arrive: the same low stretch you clicked on the map, ready to paint. */
+  function entry(h) {
+    const ppu = Math.max(Math.min((h.height * 0.66) / WY, (h.width * 0.92) / WX), (h.height * 0.42) / WY);
+    return { ppu, left: Math.max(14, Math.min(LEAD * ppu * 0.5, (h.width - WX * ppu) / 2)), top: h.height * 0.83 - WY * ppu };
+  }
+
   return {
-    warm() { if (!chrome) build(); },
+    warm() { if (!chrome) build(); wallArt(-1); wallArt(0); (window.requestIdleCallback || setTimeout)(() => wallArt(1)); },
     enter(p = 0) {
       if (!chrome) build();
       chrome.hidden = false; chrome.style.visibility = ""; chrome.classList.remove("in"); void chrome.offsetWidth; chrome.classList.add("in"); active = true; made = 0; said = "";
       view.hidden = false;
       Z = 1; k0 = 0;
       place();
-      cx = p * WX + W / 2 / k0 - LEAD;
-      cy = (ytop + ybot) / 2;
+      const E = entry({ width: W, height: H });
+      Z = E.ppu / k0;
+      cx = (W / 2 - E.left) / E.ppu;
+      cy = (H / 2 - E.top) / E.ppu;
       clampView();
       present();
       view.classList.remove("on");
@@ -3287,7 +3299,7 @@ export function createMural(el, opts) {
     },
     resize() { if (active) place(); },
     span(n) { for (let p = tiles.size; p < Math.min(n, 24); p++) picture(tile(p, document.createElement("canvas")).p); },
-    frame: (hole) => frame(hole.width, hole.height),
+    entry,
     made: () => made,
     bake(data) { ingest("/", data); panels.forEach((P) => { P.full = true; }); return (p, y0, h, r) => { const cv = document.createElement("canvas"); cv.width = WX * r; cv.height = h * r; const v = { x0: p * WX, y0, r }, c = cv.getContext("2d"); opsIn(v.x0, y0, v.x0 + WX, y0 + h).forEach((o) => paintOp(o, c, v)); return cv; }; },
     loading: () => [...lod.values()].some((t) => t.job && shown.has(t)),

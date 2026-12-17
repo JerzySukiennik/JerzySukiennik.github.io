@@ -91,7 +91,7 @@ export function create({ stage, desk }) {
     state = "casting";
     tip = await J.cast();
     if (me !== run) return;
-    const to = [g.pier.end[0] + g.person * (g.mode === "tall" ? 0.9 : 1.15) + R(-8, 8) * g.s, g.river[0] + (g.river[1] - g.river[0]) * 0.62];
+    const to = [g.pier.end[0] + g.person * (g.mode === "tall" ? 0.95 : 1.25) + R(-8, 8) * g.s, g.river[0] + (g.river[1] - g.river[0]) * 0.62];
     float = put("float"); float.style.backgroundImage = BOB; line = put("line"); at = tip(); draw();
     await fly(tip(), to, 520, g.person * 0.7);
     if (me !== run) return;

@@ -179,3 +179,6 @@ html.tall .wv-mat>[data-mh="sw"],html.tall .wv-mat>[data-mh="se"]{bottom:-12px}
 .paint .stb>span:nth-child(2){flex:1}
 .pt-hole{min-height:0}
 @media (prefers-reduced-motion:reduce){.paint.in>*{animation:none!important}}
+
+.paint>.tb{background:#8a3a24!important}
+.paint .stb .btn{min-height:32px}

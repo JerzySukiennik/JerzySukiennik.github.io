@@ -569,7 +569,9 @@ export function wallArt(p) {
   const cv = document.createElement("canvas"), rows = 147 + TALL + 2 * WALL_SM;
   drawWallScene(cv, p, rows, WALL_SM + TALL);
   const c = cv.getContext("2d");
-  if (p >= -1) c.drawImage(wallTall(p >= 0 ? p : 0), p > 0 ? 0 : p === 0 ? -2 : 398, WALL_SM);
+  if (p >= -1 && p < 2) c.drawImage(p > 0 ? wallLayer(2 + 400 * p, 400, { l: false }) : wallLayer(0, 402, { l: true }), p > 0 ? 0 : p === 0 ? -2 : 398, WALL_SM + TALL);
+  else if (p > 1) c.drawImage(wallTall(p), 0, WALL_SM);
+  if (p === 2) { c.fillStyle = "#1d140f"; c.fillRect(0, WALL_SM, 2, TALL + 2); c.fillStyle = "rgba(29,20,15,.35)"; c.fillRect(2, WALL_SM + 11, 5, TALL - 8); }
   artCache.set(p, cv);
   if (artCache.size > 40) artCache.delete(artCache.keys().next().value);
   return cv;

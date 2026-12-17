@@ -202,7 +202,7 @@ export function create({ stage: world }) {
   return {
     layout(geo) {
       g = geo;
-      k = Math.max(1.4, 2.1 * geo.s);
+      k = Math.max(2.5, 2.5 * geo.s);
       const zone = ([x0, x1, y0, y1]) => ({ x0: g.px(x0), x1: g.px(x1), y0: g.py(y0), y1: g.py(y1) }), zones = Object.fromEntries(Object.entries(g.pets).map(([n, z]) => [n, zone(z)]));
       list.forEach((p) => {
         clearTimeout(p.t);

@@ -91,7 +91,7 @@ export function win(o) {
 
 const btn = (href, label, cls = "") =>
   `<a class="btn${cls ? " " + cls : ""}" href="${esc(href)}"${/^https?:|^mailto:/.test(href) ? ' target="_blank" rel="noopener"' : href.startsWith("/") ? " data-nav" : ""}>${label}</a>`;
-const PLAY_IC = `<svg class="ic" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="#1fb51f" stroke="#064d06" stroke-width="1"/></svg>`;
+const PLAY_IC = `<svg class="ic" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>`;
 
 function shotTag(p, w, h, lazy = true) {
   const small = (p.thumb || p.image || "").replace(/^\//, "");
@@ -201,10 +201,10 @@ export const PLACES = [
   { key: "workshop", sec: "printing", name: "Workshop", sub: () => "3D printing" }, { key: "tower", sec: "rockets", name: "Launch pad", sub: (n, c) => `${c.rockets.fleet.length} rockets` },
 ];
 export function spots(ctx) {
-  const label = (n, s) => `<span class="lb"><b>${n}</b>${s ? `<em>${s}</em>` : ""}</span>`, art = (n) => `<img class="spr" src="/assets/map/${n}.webp" alt="" draggable="false" decoding="async">`;
-  const b = (key, attrs, name, sub, img = true) => `<button class="spot sm" type="button" data-place="${key}" ${attrs} aria-label="${name}${sub ? ", " + sub : ""}">${img ? art(key) : ""}${label(name, sub)}</button>`;
-  return PLACES.map((p) => { const s = p.sub(inSec(ctx, p.sec).length, ctx); return `<a class="spot" href="/${p.sec}/" data-place="${p.key}" data-nav aria-label="${p.name}, ${s}">${art(p.key)}${label(p.name, s)}</a>`; }).join("") +
+  const big = new Set(["arcade", "signpost"]), label = (n, s) => `<span class="lb"><b>${n}</b>${s ? ` <em>${s}</em>` : ""}</span>`, art = (n) => `<img class="spr" src="/assets/map/${n}.webp" alt="" draggable="false" decoding="async"${big.has(n) ? "" : ' loading="lazy"'}>`;
+  const b = (key, attrs, name, sub, img = true) => `<button class="spot sm" type="button" data-place="${key}" ${attrs}>${img ? art(key) : ""}${label(name, sub)}</button>`;
+  return PLACES.map((p) => { const s = p.sub(inSec(ctx, p.sec).length, ctx); return `<a class="spot" href="/${p.sec}/" data-place="${p.key}" data-nav>${art(p.key)}${label(p.name, s)}</a>`; }).join("") +
     `<a class="spot" href="/rockets/" data-place="rocket" data-nav tabindex="-1" aria-hidden="true">${art("rocket")}</a>` +
-    `<button class="spot spot-wall" type="button" data-place="wall" data-wall aria-label="The wall, click to paint"><img class="spr" src="/assets/wall/map.webp" alt="" draggable="false" decoding="async"><span class="mural" data-mural aria-hidden="true"><canvas></canvas></span>${label("The Wall", "paint with everyone")}</button>` +
+    `<button class="spot spot-wall" type="button" data-place="wall" data-wall><img class="spr" src="/assets/wall/map.webp" alt="" draggable="false" decoding="async" loading="lazy"><span class="mural" data-mural aria-hidden="true"><canvas></canvas></span>${label("The Wall", "paint with everyone")}</button>` +
     b("billboard", "data-cinema", "Films", "now showing") + b("signpost", 'data-open="about"', "Gzowo 34", "about us") + b("lectern", "data-book", "Guestbook", "sign it") + b("console", "data-launch", "Launch", "press the red button") + b("dock", "data-fish", "Fishing", "click the dock");
 }

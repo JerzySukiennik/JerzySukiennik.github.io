@@ -14,6 +14,9 @@ const data = () => ctx ? Promise.resolve(ctx) : ctxP || (ctxP = fetch(desk.datas
 const isTall = () => innerWidth < 760 || (innerWidth < innerHeight && innerWidth < 1000);
 const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(z ?? b.y + b.h)}`; };
 
+const wallEl = $(".spot-wall");
+world.insertBefore(wallEl, stage);
+
 /* lazily loaded parts */
 const mods = {};
 const load = (name) => mods[name] || (mods[name] = import(`/assets/${name}.mjs`).then((m) => { const x = m.create({ world, stage, desk: api, data }); if (geo && x.layout) x.layout(geo); x.ok = true; mods[name].value = x; return x; }).catch((e) => { delete mods[name]; throw e; }));
@@ -31,13 +34,14 @@ function layout() {
   world.style.height = geo.H + "px";
   world.style.setProperty("--s", geo.s.toFixed(3));
   paintGround(ground, geo);
-  stage.querySelectorAll(".spot[data-place]").forEach((el) => {
+  world.querySelectorAll(".spot[data-place]").forEach((el) => {
     const n = el.dataset.place, b = n === "wall" ? geo.wall : n === "rocket" ? geo.rocket : geo.places[n];
-    box(el, b, n === "wall" ? 2 : n === "rocket" ? geo.places.tower.base - 6 : undefined);
+    box(el, b, n === "wall" ? 0 : n === "rocket" ? geo.places.tower.base - 6 : undefined);
   });
-  const list = [geo.mount, ...geo.props].map((o) => { const im = new Image(o.w, o.h); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = "prop"; im.src = `/assets/map/${o.sprite}.webp`; box(im, o, o.z); return im; });
+  const list = [geo.mount, ...geo.props].map((o) => { const im = new Image(o.w, o.h); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = "prop"; im.loading = phone ? "lazy" : "eager"; im.src = `/assets/map/${o.sprite}.webp`; box(im, o, o.z); return im; });
   props.replaceChildren(...list);
   life.layout(geo);
+  root.classList.add("laid");
   Object.values(mods).forEach((m) => m.value && m.value.layout && m.value.layout(geo));
   if (mural) mural.resize();
 }
@@ -51,6 +55,7 @@ function make(spec, dynamic = true) {
   t.innerHTML = V.win(spec).trim();
   const el = t.content.firstElementChild;
   if (dynamic) el.dataset.dynamic = "1";
+  el.hidden = true;
   wins.append(el);
   return el;
 }
@@ -152,9 +157,9 @@ const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs
 const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
 let camA = null;
 function camera(inward) {
-  const w = geo.wall, hole = mural.hole(), f = mural.frame(hole), face = { x: w.x + (w.w * 2) / 404, y: w.y + (w.h * 13) / 147, w: (w.w * 400) / 404 };
+  const w = geo.wall, hole = mural.hole(), f = mural.entry(hole), face = { x: w.x + (w.w * 2) / 404, y: w.y + (w.h * 13) / 147, w: (w.w * 400) / 404 };
   const wr = world.getBoundingClientRect(), T = world.style.transform; world.style.transform = "none"; const base = world.getBoundingClientRect(); world.style.transform = T;
-  const s = (f.k * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
+  const s = (f.ppu * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
   const fx = face.x + face.w / 2, fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 620, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
   [world, stage].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
   world.style.transformOrigin = "0 0"; stage.style.transformOrigin = `${fx}px ${fy}px`;
@@ -195,7 +200,7 @@ document.addEventListener("click", (e) => {
   const t = e.target, hit = (s) => t.closest(s);
   if (!startMenu.hidden && !hit("#start-menu") && !hit("[data-start]")) { menu(false); if (!hit(".taskbar,.win,.spot")) return; }
   const plain = !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0, nav = hit("a[data-nav]");
-  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot") || hit(".place"); if (nav.dataset.tab && current() && current().dataset.sec === nav.dataset.tab && current().dataset.win.startsWith("sec-")) close(); else go(nav.pathname); return; }
+  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot") || hit(".place"); if (nav.dataset.tab && current() && current().dataset.win === "sec-" + nav.dataset.tab) close(); else go(nav.pathname); return; }
   const spot = hit(".spot");
   if (spot) from = spot;
   const act = [["[data-open]", (x) => extra2(x.dataset.open)], ["[data-wall]", enterWall], ["[data-book]", () => run("book")], ["[data-cinema]", () => run("billboard")], ["[data-fish]", () => run("fishing", "start")],
@@ -226,12 +231,13 @@ const first = $(".win[data-route]:not([hidden])", wins);
 if (first) { root.classList.add("has-win"); const t = $(`[data-tab="${first.dataset.sec}"]`); if (t) t.setAttribute("aria-current", ""); }
 tick(); setInterval(tick, 20000);
 addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(layout, 100); });
-const pics = [...stage.querySelectorAll("img.spr")];
+const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
 Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {
   root.classList.add("ready");
   idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1" && !calm) load("jurek"); }, 250);
   idle(() => load("billboard"), 900);
   idle(visit, 2500);
+  idle(() => wallMod().then(() => idle(() => !painting && mural.warm(), 300)).catch(() => {}), 7000);
   if (location.hash === "#guestbook") run("book");
 });
-$("[data-wall].spot").addEventListener("pointerenter", () => wallMod().catch(() => {}), { once: true });
+wallEl.addEventListener("pointerenter", () => wallMod().catch(() => {}), { once: true });

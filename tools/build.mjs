@@ -53,6 +53,7 @@ writeFileSync(join(root, "assets/data.json"), JSON.stringify(ctx));
 writeFileSync(join(root, "assets/icons.svg"), iconSprite());
 
 const MODS = ["desk", "views", "scene", "util", "life", "sprite", "jurek", "pets", "chat", "finder", "book", "billboard", "fishing", "launch", "mural", "stencil", "wall"];
+const CSS = readFileSync(join(root, "assets/site.css"), "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/\n+/g, "");
 const LOGO = readFileSync(join(root, "assets/gzowo-labs-logo-white.svg"), "utf8").replace(/ width="[^"]*" height="[^"]*"/, "");
 
 function head({ title, description, url, image }) {
@@ -77,10 +78,10 @@ function head({ title, description, url, image }) {
 <meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${esc(image)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=${ver("assets/site.css")}">
+<style>${CSS}</style>
 <script>document.documentElement.classList.add("js")</script>
 ${MODS.slice(0, 6).map((m) => `<link rel="modulepreload" href="/assets/${m}.mjs?v=${ver(`assets/${m}.mjs`)}">`).join("\n")}
-${["arcade", "lab", "workshop", "tower", "rocket"].map((n) => `<link rel="preload" as="image" href="/assets/map/${n}.webp"${n === "arcade" ? ' fetchpriority="high"' : ""}>`).join("\n")}
+<link rel="preload" as="image" href="/assets/map/arcade.webp" fetchpriority="high">
 </head>`;
 }
 

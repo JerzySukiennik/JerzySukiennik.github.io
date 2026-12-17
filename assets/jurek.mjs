@@ -12,10 +12,10 @@ const LINES = {
   "sec-games": ["Good pick! Have fun."], "sec-software": ["Science!"], "sec-printing": ["Printed with love and PLA."], "sec-rockets": ["Real launches, real smoke."], project: ["Ooh, good one.", "I made that!"], busy: ["One thing at a time!"],
 };
 
-export function create({ stage }) {
+export function create({ stage, world }) {
   let g = null, sp = null, raf = 0, last = 0, on = true, paused = false, job = null, state = "idle", until = 0, s = 0, target = 0, goal = "", bubT = 0, alive = null;
   const bub = document.createElement("div"); bub.className = "say"; bub.setAttribute("aria-hidden", "true"); stage.append(bub);
-  const boats = [0, 1].map((n) => { const b = document.createElement("button"); b.type = "button"; b.className = "spot sm kayak"; b.setAttribute("aria-label", (n ? "Teal" : "Orange") + " kayak, send Jurek out on the river"); b.innerHTML = `<img class="spr" src="/assets/map/kayak${n + 1}.webp" alt="" draggable="false">${n ? "" : '<span class="lb"><b>Kayaks</b><em>paddle the Narew</em></span>'}`; b.addEventListener("click", () => kayak(n)); stage.append(b); return b; });
+  const boats = [0, 1].map((n) => { const b = document.createElement("button"); b.type = "button"; b.className = "spot sm kayak"; if (n) b.setAttribute("aria-label", "Teal kayak, send Jurek out on the river"); b.innerHTML = `<img class="spr" src="/assets/map/kayak${n + 1}.webp" alt="" draggable="false">${n ? "" : '<span class="lb"><b>Kayaks</b> <em>paddle the Narew</em></span>'}`; b.addEventListener("click", () => kayak(n)); stage.append(b); return b; });
   const rims = boats.map((b, n) => { const r = new Image(); r.src = `/assets/map/kayak${n + 1}.webp`; r.alt = ""; r.className = "rim"; r.hidden = true; stage.append(r); return r; }), SEAT = [0.458, 0.49];
   const ready = sheet("jurek").then((S) => { sp = new Sprite(S, stage, "jurek"); if (g) place(); sp.play("idle", 5); alive = true; wake(); });
 
@@ -25,7 +25,8 @@ export function create({ stage }) {
   const face = (dx, dy) => (Math.abs(dx) > Math.abs(dy) * 0.7 ? (dx > 0 ? "R" : "L") : dy > 0 ? "F" : "B");
   const gait = (kind, v) => Math.max(8, v / g.person * (kind === "run" ? 9 : 13.5));
 
-  function moveTo(x, y, v, dt, kind = "walk", z) { const dx = x - sp.x, dy = y - sp.y, d = Math.hypot(dx, dy), st = v * dt; if (d <= st) { sp.at(x, y, z); return true; } const f = face(dx, dy); sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(sp.x + dx / d * st, sp.y + dy / d * st, z); return false; }
+  const onDock = (x, y) => { const d = g.places.dock; return y > d.y - 3 && Math.abs(x - d.cx) < d.w / 2 ? Math.round(d.base) + 2 : Math.round(y); };
+  function moveTo(x, y, v, dt, kind = "walk", z = onDock(sp.x, sp.y)) { const dx = x - sp.x, dy = y - sp.y, d = Math.hypot(dx, dy), st = v * dt; if (d <= st) { sp.at(x, y, z); return true; } const f = face(dx, dy); sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(sp.x + dx / d * st, sp.y + dy / d * st, z); return false; }
   function route(pts, v, kind, z) { let i = 0; return (dt) => { if (i >= pts.length) return true; if (moveTo(pts[i][0], pts[i][1], v, dt, kind, z)) i++; return i >= pts.length; }; }
   function along(to, v, kind) { return (dt) => { const d = to - s, st = Math.min(Math.abs(d), v * dt), [x0, y0] = on_(s); s += Math.sign(d) * st; const [x, y] = on_(s), f = face(x - x0, y - y0); if (st > 0.01) sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(x, y); return Math.abs(to - s) < 0.5; }; }
   const hold = (anim, ms, fps, loop = true) => { let t = 0; return (dt) => { if (!t) sp.play(anim, fps, loop); t += dt * 1000; return t >= ms; }; };
@@ -38,13 +39,13 @@ export function create({ stage }) {
     if (!sp || !g) return;
     if (job) { say(LINES.busy, 1600); return; }
     const el = boats[n], rim = rims[n], [hx, hy] = g.kayaks[n], far = hx > g.V / 2 ? g.V * 0.12 : g.V * 0.88, w = el.offsetWidth, sit = hy - 12 * g.s, RUN = g.speed * 2;
-    let x = hx, t = 0, dir = 1;
-    const draw = () => { const bob = Math.sin(t * 2.4) * 2 * g.s; el.style.transform = rim.style.transform = `translate(${x - hx}px,${bob}px) scaleX(${dir})`; sp.at(x + (SEAT[n] - 0.5) * w * dir, sit + bob + g.person * 0.46, hy + 1); };
+    const Z = Math.round(g.river[1]) + 2; let x = hx, t = 0, dir = 1;
+    const draw = () => { const bob = Math.sin(t * 2.4) * 2 * g.s; el.style.transform = rim.style.transform = `translate(${x - hx}px,${bob}px) scaleX(${dir})`; sp.at(x + (SEAT[n] - 0.5) * w * dir, sit + bob + sp.a.hip * sp.k, Z + 1); sp.el.style.clipPath = `inset(0 0 ${((sp.a.h - sp.a.ay + sp.a.hip - 3) * sp.k).toFixed(1)}px 0)`; };
     const row = (to) => { let x0, T = 0; return (dt) => { if (x0 === undefined) { x0 = x; dir = to > x ? 1 : -1; sp.play(dir > 0 ? "rowR" : "rowL", 13); } T += dt; t += dt; const D = Math.abs(to - x0) / (95 * g.s), u = clamp(T / D), e = u * u * (3 - 2 * u); x = x0 + (to - x0) * e; draw(); return u >= 1; }; };
     say(LINES.kayakGo, 1600);
-    start([along(g.pier.s, RUN, "run"), route([...pierDown(), g.pier.end], RUN * 0.7, "run"), leap(() => [hx, sit + g.person * 0.46]), then(() => { el.classList.add("out"); rim.hidden = false; window.gzRipple(hx, hy, w * 0.8); say(LINES.kayak); }), row(far), row(hx), then(() => { el.classList.remove("out"); rim.hidden = true; el.style.transform = ""; }), leap(() => g.pier.end), then(() => say(LINES.back)), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "kayak");
+    start([along(g.pier.s, RUN, "run"), route([...pierDown(), g.pier.end], RUN * 0.7, "run"), leap(() => [hx, sit + g.person * 0.3]), then(() => { el.classList.add("out"); el.style.zIndex = Z; rim.style.zIndex = Z + 2; rim.hidden = false; window.gzRipple(hx, hy, w * 0.8); say(LINES.kayak); }), row(far), row(hx), then(() => { el.classList.remove("out"); rim.hidden = true; el.style.transform = ""; el.style.zIndex = Math.round(hy); sp.el.style.clipPath = ""; }), leap(() => g.pier.end), then(() => say(LINES.back)), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "kayak");
   }
-  function leap(to) { let a, t = 0; return (dt) => { if (!a) { a = [sp.x, sp.y]; sp.play(to()[0] > a[0] ? "runR" : "runL", 12); } t += dt / 0.5; const u = clamp(t), b = to(); sp.at(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * g.person * 0.5, Math.max(a[1], b[1])); return u >= 1; }; }
+  function leap(to) { let a, t = 0; return (dt) => { if (!a) { a = [sp.x, sp.y]; sp.play(to()[0] > a[0] ? "runR" : "runL", 12); } t += dt / 0.5; const u = clamp(t), b = to(); sp.at(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * g.person * 0.5, Math.max(a[1], b[1], g.places.dock.base + 2)); return u >= 1; }; }
 
   /* Fishing: he always walks to the end of the dock first. The caller gets the rod tip only once he stands there. */
   let fishing = null;
@@ -79,9 +80,9 @@ export function create({ stage }) {
     if (fishing) { fishing.res(false); fishing = null; } job = null; state = "idle"; until = performance.now() + 800;
     boats.forEach((b, n) => { const K = SPRITES["kayak" + (n + 1)], h = K.t * g.s, w = (h * K.w) / K.h, [x, y] = g.kayaks[n]; b.style.cssText = `left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h}px;z-index:${Math.round(y)}`; rims[n].style.cssText = b.style.cssText; rims[n].style.zIndex = Math.round(y) + 2; rims[n].hidden = true; b.classList.remove("out"); });
     if (!sp) return;
-    sp.scale(g.person / 64); s = g.stations[0].s + 40; const [x, y] = on_(s); sp.play("idle", 5); sp.at(x, y); wake();
+    sp.el.style.clipPath = ""; sp.scale(g.person / 64); s = g.stations[0].s + 40; const [x, y] = on_(s); sp.play("idle", 5); sp.at(x, y); wake();
   }
-  stage.addEventListener("click", (e) => { if (!sp || e.target.closest(".spot")) return; const r = sp.el.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { say(LINES.poke, 1600); if (!job) { state = "talk"; until = performance.now() + 2300; sp.play("wave", 10); } } });
+  world.addEventListener("click", (e) => { if (!sp || e.target.closest(".spot")) return; const r = sp.el.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { say(LINES.poke, 1600); if (!job) { state = "talk"; until = performance.now() + 2300; sp.play("wave", 10); } } });
   document.addEventListener("visibilitychange", wake);
   const heard = (ev, key, f) => addEventListener(ev, (e) => { if (on && sp && !document.hidden) { const k = f ? f(e) : key; if (k && LINES[k]) say(LINES[k]); } });
   addEventListener("gz:crew", () => { quiet = true; }); addEventListener("gz:landed", () => setTimeout(() => { quiet = false; }, 4000));
