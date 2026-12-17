@@ -1,5 +1,5 @@
 /* Gzowo Labs pets: the animals of Gzowo walk the plot. Beethoven the deaf white cat naps by the wall and comes running when a fish is caught,
-   Dropsik follows Jurek around, Kropka guards the hangar and the goat grazes on Gzowo Street. Click one to pet it; at night they sleep.
+   Dropsik follows Jurek around, Kropka guards the launch pad and the goat grazes by the wall. Click one to pet it.
    Drawn as pixel frames in code and moved with plain CSS transitions, so nothing runs every frame. */
 
 import { pix } from "/assets/life.mjs";
@@ -42,7 +42,7 @@ const PETS = [
 const R = (a, b) => a + Math.random() * (b - a);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function createPets(world) {
+export function create({ stage: world }) {
   let g = null, k = 2, night = false, heard = false, followT = 0;
   const sounds = {};
   const list = PETS.map((def) => {
@@ -58,7 +58,7 @@ export function createPets(world) {
   });
   const byKey = Object.fromEntries(list.map((P) => [P.key, P]));
   const tag = document.createElement("span");
-  tag.className = "fk-tag";
+  tag.className = "tag";
   tag.hidden = true;
   world.append(tag);
 
@@ -83,12 +83,11 @@ export function createPets(world) {
   function say(P, line, ms = 2000) {
     if (!P.bub) {
       P.bub = document.createElement("div");
-      P.bub.className = "psx-say fk-say";
+      P.bub.className = "say";
       P.bub.setAttribute("aria-hidden", "true");
-      P.bub.innerHTML = `<div class="psx-b"><span class="psx-t"></span></div>`;
-      world.append(P.bub);
+            world.append(P.bub);
     }
-    P.bub.querySelector(".psx-t").textContent = line;
+    P.bub.textContent = line;
     P.bub.classList.remove("on");
     void P.bub.offsetWidth;
     P.bub.classList.add("on");
@@ -144,7 +143,7 @@ export function createPets(world) {
   }
 
   function follow(P) {
-    const J = window.gzJurek;
+    const J = window.gzWho && window.gzWho();
     if (!J || !Number.isFinite(J.x)) return false;
     if (J.trip) { pose(P, "sit"); P.t = setTimeout(() => idle(P), 1500); return true; }
     const side = P.x <= J.x ? -1 : 1, tx = J.x + side * g.person * 0.75, ty = J.y + 2, d = Math.hypot(tx - P.x, ty - P.y);
@@ -186,13 +185,12 @@ export function createPets(world) {
   world.addEventListener("pointerout", (e) => { if (e.target.closest && e.target.closest(".pet")) tag.hidden = true; });
   addEventListener("pointerdown", () => { heard = true; }, { once: true });
 
-  addEventListener("gz:night", (e) => { night = !!(e.detail && e.detail.night); list.forEach((P) => { if (!P.busy) idle(P); }); });
-  addEventListener("gz:fish-done", (e) => {
-    const d = e.detail || {}, P = byKey.cat;
-    if (d.miss || d.key === "boot" || !g || night || P.busy) return;
+  addEventListener("gz:fish", (e) => {
+    const P = byKey.cat;
+    if (e.detail !== "caught" || !g || P.busy) return;
     P.busy = true;
-    const dock = g.fish.stand, top = g.trip.down[0];
-    route(P, [[P.x, top[1]], top, [dock[0] - g.fish.side * g.person * 0.5, dock[1]]], () => {
+    const [dx, dy] = g.pier.end, top = g.pier.down[0], near = [dx - g.person * 0.55, dy];
+    route(P, [[P.x, top[1]], top, near], () => {
       pose(P, "sit");
       emote(P, HEART, 2600);
       say(P, "Meow! Fish?", 2400);
@@ -200,34 +198,12 @@ export function createPets(world) {
       P.t = setTimeout(() => route(P, [top, [P.home[0], top[1]], P.home], () => { P.busy = false; idle(P); }), 6000);
     }, 2.4);
   });
-  addEventListener("gz:hangar", () => {
-    const P = byKey.kropka;
-    if (!g || night || P.busy) return;
-    P.busy = true;
-    emote(P, BANG, 1400);
-    say(P, "Wuf! Wuf!", 1600);
-    voice(P);
-    const z = P.zone;
-    route(P, [[z.x0, P.y], [z.x1, P.y], [(z.x0 + z.x1) / 2, P.y]], () => { P.busy = false; idle(P); }, 2);
-  });
-  addEventListener("gz:camp", () => {
-    const P = byKey.dropsik;
-    if (g && !night && !P.busy && Math.random() < 0.6) say(P, "Woof! Fire!", 1600);
-  });
 
   return {
     layout(geo) {
       g = geo;
-      k = Math.max(2, geo.k);
-      const s = g.s, V = g.V, H = g.H, f = V / 390, P = g.places, tallZ = (x0, x1, y0, y1) => ({ x0: x0 * f, x1: x1 * f, y0: y0 * f, y1: y1 * f });
-      const zones = g.mode === "tall" ? {
-        cat: tallZ(225, 295, 1250, 1390), dropsik: tallZ(90, 180, 2060, 2090), kropka: tallZ(500, 680, 808, 820), goat: tallZ(870, 1050, 1100, 1175),
-      } : {
-        cat: { x0: 0.47 * V, x1: 0.94 * V, y0: 0.63 * H, y1: 0.7 * H }, dropsik: { x0: 1.05 * V, x1: 1.34 * V, y0: 0.79 * H, y1: 0.82 * H },
-        kropka: { x0: P.hangar.x + P.hangar.w * 0.18, x1: P.hangar.x + P.hangar.w * 0.82, y0: P.hangar.y + P.hangar.h + 3 * s, y1: P.hangar.y + P.hangar.h + 9 * s },
-        goat: { x0: 2.73 * V, x1: 2.96 * V, y0: 0.8 * H, y1: 0.9 * H },
-      };
-      night = !!(window.gzNight && window.gzNight.night);
+      k = Math.max(1.4, 2.1 * geo.s);
+      const zone = ([x0, x1, y0, y1]) => ({ x0: g.px(x0), x1: g.px(x1), y0: g.py(y0), y1: g.py(y1) }), zones = Object.fromEntries(Object.entries(g.pets).map(([n, z]) => [n, zone(z)]));
       list.forEach((p) => {
         clearTimeout(p.t);
         p.busy = false;

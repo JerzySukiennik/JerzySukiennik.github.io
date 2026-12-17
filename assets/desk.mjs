@@ -1,580 +1,237 @@
-/* Gzowo Labs desktop: the map of the plot, Windows 98 windows over it, the taskbar with Start, tray and clock, and the camera that flies to the wall. */
+/* Gzowo Labs: the whole plot on one screen, one window at a time that grows out of the building you clicked, sections in the bar below. */
 
 import * as V from "/assets/views.mjs";
-import { geometry, drawMap, drawWall, loadSprites } from "/assets/map.mjs";
-import { createMural } from "/assets/mural.mjs";
+import { layoutScene, paintGround, SPRITES } from "/assets/scene.mjs";
+import { LOCAL, DB, calm, emit, store, pick } from "/assets/util.mjs";
 import { createLife } from "/assets/life.mjs";
-import { createWeather } from "/assets/weather.mjs";
-import { seasonDom } from "/assets/season.mjs";
-import { createLaunch } from "/assets/rocket.mjs";
-import { createGarden } from "/assets/garden.mjs";
-import { createFishing } from "/assets/fishing.mjs";
-import { createHangar } from "/assets/hangar.mjs";
-import { createBoard } from "/assets/board.mjs";
-import { createClaw } from "/assets/claw.mjs";
-import { createFolks } from "/assets/folks.mjs";
-import { createBank } from "/assets/bank.mjs";
-import { createExchange } from "/assets/exchange.mjs";
-import { createMuseum } from "/assets/museum.mjs";
-import { createCoaster } from "/assets/coaster.mjs";
-import { createBlimps } from "/assets/blimps.mjs";
-import { createBlog } from "/assets/blog.mjs";
-import { createCards } from "/assets/cards.mjs";
-import { createNight } from "/assets/night.mjs";
-import { createCamp } from "/assets/camp.mjs";
-import { createCinema } from "/assets/cinema.mjs";
-import { createPets } from "/assets/pets.mjs";
-import { createPrinter } from "/assets/printer.mjs";
-import "/assets/paint.mjs";
-import { playBoot } from "/assets/boot.mjs";
 
-const DB = "https://raft-e8d47-default-rtdb.firebaseio.com";
-const LOCAL = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
-const root = document.documentElement;
-const desk = document.getElementById("desk");
-const pan = document.getElementById("pan");
-const world = document.getElementById("world");
-const panBtn = desk.querySelector("[data-pan]");
-const wins = document.getElementById("wins");
-const mapCanvas = world.querySelector("canvas.map");
-const maps = [...world.querySelectorAll("canvas.map")];
-const muralEl = world.querySelector("[data-mural]");
-const startBtn = desk.querySelector("[data-start]");
-const startMenu = document.getElementById("start-menu");
-const tasks = desk.querySelector("[data-tasks]");
-const clock = desk.querySelector("[data-clock]");
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const HOME_TITLE = desk.dataset.title || document.title;
+const root = document.documentElement, $ = (s, e = document) => e.querySelector(s);
+const desk = $("#desk"), world = $("#world"), stage = $("#stage"), props = $("#props"), ground = $("canvas.ground"), wins = $("#wins"), startMenu = $("#start-menu"), startBtn = $("[data-start]"), clock = $("[data-clock]");
+const HOME = desk.dataset.title;
+let geo = null, ctx = null, ctxP = null, from = null, mural = null, muralP = null, painting = false, sizeT = 0, lastSize = "";
 
-let ctx = null, ctxP = null, geo = null, mode = "", z = 20, cascade = 0, painting = false, resizeT = 0, mapReady = null;
+const data = () => ctx ? Promise.resolve(ctx) : ctxP || (ctxP = fetch(desk.dataset.src).then((r) => r.json()).then((d) => (ctx = d)));
+const isTall = () => innerWidth < 760 || (innerWidth < innerHeight && innerWidth < 1000);
+const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(z ?? b.y + b.h)}`; };
 
-function data() {
-  if (ctx) return Promise.resolve(ctx);
-  return ctxP || (ctxP = fetch(desk.dataset.src).then((r) => r.json()).then((d) => (ctx = d)));
-}
-
-const winById = (id) => document.querySelector(`.win[data-win="${CSS.escape(id)}"]`);
-const tbH = () => desk.querySelector(".taskbar").offsetHeight;
-const areaH = () => innerHeight - tbH();
-const clampX = (x, w) => Math.round(Math.max(60 - w, Math.min(innerWidth - 60, x)));
-const clampY = (y) => Math.round(Math.max(0, Math.min(areaH() - 26, y)));
-
-function isTall() { return innerWidth < 760 || (innerWidth < innerHeight && innerWidth < 1000); }
-
-function placeBox(el, r) {
-  el.style.left = r.x + "px"; el.style.top = r.y + "px";
-  el.style.width = r.w + "px"; el.style.height = r.h + "px";
-}
-
-function placeWelcome() {
-  const w = winById("welcome");
-  if (!w) return;
-  if (mode === "tall") { w.classList.add("in-world"); world.appendChild(w); }
-  else { w.classList.remove("in-world"); wins.appendChild(w); delete w.dataset.placed; if (!w.hidden) position(w); }
-}
+/* lazily loaded parts */
+const mods = {};
+const load = (name) => mods[name] || (mods[name] = import(`/assets/${name}.mjs`).then((m) => { const x = m.create({ world, stage, desk: api, data }); if (geo && x.layout) x.layout(geo); x.ok = true; mods[name].value = x; return x; }).catch((e) => { delete mods[name]; throw e; }));
+const run = (name, fn = "open", ...a) => load(name).then((m) => m[fn](...a)).catch(() => toast("That did not load. Check your connection and try again."));
+const life = createLife({ world, stage });
+window.gzLoad = load; window.gzRipple = life.ripple;
 
 function layout() {
-  const m = isTall() ? "tall" : "land";
-  if (m !== mode) {
-    mode = m;
-    root.classList.toggle("tall", m === "tall");
-    desk.classList.toggle("is-tall", m === "tall");
-    desk.classList.toggle("is-land", m === "land");
-    placeWelcome();
-    lockForWindows();
-    renderTasks();
-  }
-  const was = geo ? pan.scrollLeft / geo.V : 0, V = pan.clientWidth || innerWidth || 1024;
-  geo = geometry(mode, V, mode === "tall" ? 0 : pan.clientHeight);
-  world.style.height = mode === "tall" ? geo.H + "px" : "";
-  world.style.width = geo.W + "px";
+  const phone = isTall(), key = innerWidth + "x" + (phone ? 0 : innerHeight) + phone;
+  if (key === lastSize) return;
+  lastSize = key;
+  root.classList.toggle("tall", phone);
+  const V0 = root.clientWidth || innerWidth, bar = $(".taskbar").offsetHeight;
+  geo = layoutScene(V0, innerHeight - (phone ? 0 : bar), phone);
+  world.style.height = geo.H + "px";
   world.style.setProperty("--s", geo.s.toFixed(3));
-  world.style.setProperty("--V", V + "px");
-  world.querySelectorAll(".snap").forEach((e) => e.remove());
-  if (mode === "tall") [0, 1, 2].forEach((n) => { const e = document.createElement("i"); e.className = "snap"; e.style.left = n * V + "px"; world.append(e); });
-  pan.scrollLeft = Math.round(was) * V;
-  world.querySelectorAll(".spot").forEach((s) => {
-    const b = s.dataset.place === "mural" ? geo.run : geo.places[s.dataset.place];
-    if (!b) return;
-    placeBox(s, b);
-    s.style.zIndex = s.dataset.place === "mural" ? 2 : Math.round(b.y + b.h);
-    s.style.setProperty("--s", b.k.toFixed(3));
+  paintGround(ground, geo);
+  stage.querySelectorAll(".spot[data-place]").forEach((el) => {
+    const n = el.dataset.place, b = n === "wall" ? geo.wall : n === "rocket" ? geo.rocket : geo.places[n];
+    box(el, b, n === "wall" ? 2 : n === "rocket" ? geo.places.tower.base - 6 : undefined);
   });
+  const list = [geo.mount, ...geo.props].map((o) => { const im = new Image(o.w, o.h); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = "prop"; im.src = `/assets/map/${o.sprite}.webp`; box(im, o, o.z); return im; });
+  props.replaceChildren(...list);
   life.layout(geo);
-  blimps.layout(geo);
-  weather.layout(geo);
-  launch.layout(geo);
-  garden.layout(geo);
-  fishing.layout(geo);
-  hangar.layout(geo);
-  board.layout(geo);
-  claw.layout(geo);
-  folks.layout(geo);
-  bank.layout(geo);
-  exchange.layout(geo);
-  museum.layout(geo);
-  coaster.layout(geo);
-  night.layout(geo);
-  camp.layout(geo);
-  cinema.layout(geo);
-  pets.layout(geo);
-  printer.layout(geo);
-  const art = world.querySelector("[data-wall-art]");
-  art.parentNode.style.setProperty("--lx", ((geo.short ? geo.mural.w : Math.min(geo.run.w, geo.V - geo.run.x)) / 2).toFixed(1) + "px");
-  drawWall(art, Math.ceil(geo.run.w / geo.run.k), geo.short);
-  muralEl.classList.toggle("short", !!geo.short);
-  placeBox(muralEl, { x: geo.face.x, y: geo.face.y, w: geo.run.x + geo.run.w - geo.face.x, h: geo.face.h });
-  muralEl.style.setProperty("--fw", geo.face.w.toFixed(2) + "px");
-  muralEl.style.zIndex = 3;
-  mural.span(Math.ceil((geo.run.x + geo.run.w - geo.face.x) / geo.face.w));
-  mural.resize();
-  const g = geo;
-  mapReady = loadSprites().then((img) => (g === geo ? drawMap(maps, g, img, () => g === geo) : null));
-  panned();
-  if (mode === "land") wins.querySelectorAll(".win:not([hidden])").forEach(keepInside);
-  seasonDom(world);
-  setTimeout(() => seasonDom(world), 1500);
-  window.gzMap = { geo, world, pan };
-  window.dispatchEvent(new CustomEvent("gz:map", { detail: { geo, world, pan } }));
+  Object.values(mods).forEach((m) => m.value && m.value.layout && m.value.layout(geo));
+  if (mural) mural.resize();
 }
 
-function position(el) {
-  if (mode !== "land" || el.classList.contains("in-world")) return;
-  if (el.dataset.placed) { keepInside(el); return; }
-  el.dataset.placed = "1";
-  const r = el.getBoundingClientRect();
-  let x, y;
-  if (el.dataset.win === "welcome") { x = 16; y = 14; }
-  else if (el.dataset.win === "news") { x = innerWidth - r.width - 14; y = 14; }
-  else {
-    const off = (cascade++ % 6) - 2;
-    x = (innerWidth - r.width) / 2 + off * 26;
-    y = Math.max(12, (areaH() - r.height) / 2 - 30) + off * 22;
-  }
-  el.style.left = clampX(x, r.width) + "px";
-  el.style.top = clampY(y) + "px";
-}
-
-function keepInside(el) {
-  if (el.classList.contains("in-world") || !el.dataset.placed) return;
-  const r = el.getBoundingClientRect();
-  el.style.left = clampX(r.left, r.width) + "px";
-  el.style.top = clampY(r.top) + "px";
-}
-
-function focus(el) {
-  wins.querySelectorAll(".win.on").forEach((w) => { if (w !== el) w.classList.remove("on"); });
-  if (!el.classList.contains("on")) el.classList.add("on");
-  if (!el.classList.contains("in-world") && +el.style.zIndex !== z) el.style.zIndex = ++z;
-  renderTasks();
-}
-
-const drawn = (w) => w.getClientRects().length > 0;
-
-function lockForWindows() {
-  const open = mode === "tall" && [...wins.querySelectorAll(".win:not([hidden])")].some((w) => !w.classList.contains("is-min") && drawn(w));
-  root.classList.toggle("wlock", open);
-}
-
-function show(el) {
-  el.hidden = false;
-  el.classList.remove("is-min");
-  position(el);
-  focus(el);
-  lockForWindows();
-  if (mode === "tall" && el.classList.contains("in-world")) scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
-  window.dispatchEvent(new CustomEvent("gz:open", { detail: el.dataset.win }));
-}
-
-function topRouteWin() {
-  let best = null;
-  wins.querySelectorAll(".win[data-route]:not([hidden])").forEach((w) => {
-    if (w.dataset.route === "/" || w.classList.contains("is-min")) return;
-    if (!best || (+w.style.zIndex || 0) > (+best.style.zIndex || 0)) best = w;
-  });
-  return best;
-}
-
-function setTitle(el) { document.title = el && el.dataset.route && el.dataset.route !== "/" ? el.getAttribute("aria-label") + " | Gzowo Labs" : HOME_TITLE; }
-
-function close(el) {
-  const route = el.dataset.route;
-  el.querySelectorAll("video").forEach((v) => v.pause());
-  if (el.dataset.dynamic) el.remove(); else el.hidden = true;
-  el.classList.remove("on");
-  if (route && route !== "/" && location.pathname === route) {
-    const next = topRouteWin();
-    history.pushState({}, "", next ? next.dataset.route : "/");
-    setTitle(next);
-  }
-  renderTasks();
-  lockForWindows();
-}
-
-function create(spec, dynamic = true) {
+/* windows */
+const winOf = (id) => $(`.win[data-win="${CSS.escape(id)}"]`);
+const current = () => $(".win:not([hidden]):not(.is-out)", wins);
+const routeId = (p) => { const m = p.match(/^\/p\/([a-z0-9-]+)\/$/), s = p.match(/^\/(rockets|printing|games|software)\/$/); return m ? "p-" + m[1] : s ? "sec-" + s[1] : ""; };
+function make(spec, dynamic = true) {
   const t = document.createElement("template");
   t.innerHTML = V.win(spec).trim();
   const el = t.content.firstElementChild;
   if (dynamic) el.dataset.dynamic = "1";
-  wins.appendChild(el);
+  wins.append(el);
   return el;
 }
-
-function idFor(path) {
-  const m = path.match(/^\/p\/([a-z0-9-]+)\/$/);
-  if (m) return "p-" + m[1];
-  const s = path.match(/^\/(rockets|printing|games|software)\/$/);
-  return s ? "sec-" + s[1] : "welcome";
+function origin(el) {
+  const r = from && from.isConnected ? from.getBoundingClientRect() : null;
+  from = null;
+  const b = el.getBoundingClientRect();
+  return r && r.width ? [r.left + r.width / 2 - b.left - b.width / 2, r.top + r.height / 2 - b.top - b.height / 2, Math.max(0.12, Math.min(0.9, r.width / b.width))] : [0, 26, 0.96];
 }
-
+const SPRING = "linear(0,.009,.035,.141,.281,.43,.565,.68,.773,.843,.894,.93,.954,.971,.982,.989,.994,.998,1)";
+function show(el) {
+  const old = current();
+  if (old === el) return el;
+  if (old) hide(old, true);
+  el.hidden = false;
+  el.classList.remove("is-out");
+  root.classList.add("has-win");
+  const [x, y, s] = old ? [0, 14, 0.985] : origin(el);
+  el.getAnimations().forEach((a) => a.cancel());
+  if (!calm) el.animate([{ transform: `translate(${x}px,${y}px) scale(${s})`, opacity: old ? 0 : 0.2 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }], { duration: old ? 300 : 460, easing: SPRING });
+  el.dataset.o = [x, y, s].join();
+  document.querySelectorAll("[data-tab]").forEach((t) => t.toggleAttribute("aria-current", t.dataset.tab === el.dataset.sec));
+  el.querySelector(".wb").scrollTop = el.dataset.top || 0;
+  if (matchMedia("(hover:hover)").matches) el.setAttribute("tabindex", "-1"), el.focus({ preventScroll: true });
+  emit("gz:open", el.dataset.win);
+  return el;
+}
+function hide(el, swap = false) {
+  el.dataset.top = el.querySelector(".wb").scrollTop;
+  el.querySelectorAll("video").forEach((v) => v.pause());
+  const gone = () => { if (!el.classList.contains("is-out")) return; el.classList.remove("is-out"); if (el.dataset.dynamic && !el.dataset.win.startsWith("sec-")) el.remove(); else el.hidden = true; };
+  el.classList.add("is-out");
+  if (!swap) { root.classList.remove("has-win"); document.querySelectorAll("[data-tab]").forEach((t) => t.removeAttribute("aria-current")); }
+  emit("gz:close", el.dataset.win);
+  if (calm) { gone(); return; }
+  const [x, y, s] = swap ? [0, 0, 1] : (el.dataset.o || "0,26,.96").split(",").map(Number);
+  el.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${x}px,${y}px) scale(${s})`, opacity: 0 }], { duration: swap ? 140 : 260, easing: "cubic-bezier(.4,0,.7,.2)", fill: "forwards" }).finished.then((a) => { gone(); a.cancel(); }).catch(() => {});
+}
+const title = (el) => { document.title = el && el.dataset.route ? el.getAttribute("aria-label") + " | Gzowo Labs" : HOME; };
 async function go(path, push = true) {
-  closeStart();
-  if (painting) exitWall();
-  let el = winById(idFor(path));
+  menu(false);
+  if (painting) leaveWall();
+  if (path === "/") { const c = current(); if (c) hide(c); if (push && location.pathname !== "/") history.pushState({}, "", "/"); title(null); return; }
+  let el = winOf(routeId(path));
   if (!el) {
-    const d = await data();
-    const spec = V.routeWindow(d, path);
+    const spec = V.routeWindow(await data(), path);
     if (!spec) { location.href = path; return; }
-    el = create(spec, path !== "/");
-    if (path === "/") placeWelcome();
+    el = winOf(spec.id) || make(spec);
   }
   show(el);
   if (push && location.pathname !== path) history.pushState({}, "", path);
-  setTitle(path === "/" ? null : el);
+  title(el);
 }
-
-addEventListener("popstate", () => {
-  const path = location.pathname;
-  wins.querySelectorAll(".win[data-route]").forEach((w) => {
-    if (w.dataset.route !== "/" && w.dataset.route !== path && !w.hidden) { if (w.dataset.dynamic) w.remove(); else w.hidden = true; }
-  });
-  renderTasks();
-  lockForWindows();
-  if (path === "/") setTitle(null); else go(path, false);
-});
-
-let tasksHtml = null;
-function renderTasks() {
-  const list = [...wins.querySelectorAll(".win:not([hidden])")].filter((w) => w.classList.contains("is-min") || drawn(w));
-  const html = list.map((w) =>
-    `<button class="task${w.classList.contains("on") && !w.classList.contains("is-min") ? " on" : ""}" type="button" data-task="${V.esc(w.dataset.win)}">${w.querySelector(".tb-i").innerHTML}<span>${V.esc(w.getAttribute("aria-label"))}</span></button>`).join("");
-  if (html === tasksHtml) return;
-  tasksHtml = html;
-  tasks.innerHTML = html;
+function close() {
+  const c = current();
+  if (!c) return;
+  hide(c);
+  if (c.dataset.route && location.pathname !== "/") history.pushState({}, "", "/");
+  title(null);
 }
+addEventListener("popstate", () => go(location.pathname, false));
 
-function toggleStart(force) {
-  const open = force === undefined ? startMenu.hidden : force;
-  startMenu.hidden = !open;
-  startBtn.setAttribute("aria-expanded", String(open));
-  startBtn.classList.toggle("on", open);
-  const m = startMenu.querySelector("[data-mascot] span");
-  if (m) { let off = false; try { off = localStorage.getItem("gzowoAvatarOff") === "1"; } catch (e) {} m.textContent = "Walking Jurek: " + (off ? "off" : "on"); }
-}
-const closeStart = () => { if (!startMenu.hidden) toggleStart(false); };
-
-async function openExtra(id) {
-  closeStart();
-  if (painting) exitWall();
-  let el = winById(id);
-  if (!el && id === "newest") {
-    const d = await data();
-    el = create({ id, title: "What is new", icon: "folder", cls: "w-newest", body: V.newestBody(d), status: `<span>${d.projects.length} projects in total</span>` });
-  }
-  if (!el && id === "starnet") {
-    el = create({ id, title: "Gzowo StarNet", icon: "globe", cls: "w-starnet", body: '<iframe src="https://starnet.gzowo.fun/" title="Gzowo StarNet" allow="fullscreen"></iframe>',
-      status: '<span>Every project in one net</span><span><a href="https://starnet.gzowo.fun/" target="_blank" rel="noopener">Open in a new tab</a></span>' });
-  }
-  if (!el && id === "shutdown") {
-    el = create({ id, title: "Shut Down Gzowo Labs", icon: "computer", cls: "w-dialog", body:
-      `<form class="dlg" data-shutdown><p>What do you want the computer to do?</p><label><input type="radio" name="d" value="off" checked> Shut down</label><label><input type="radio" name="d" value="restart"> Restart</label><label><input type="radio" name="d" value="map"> Close every window and show the map</label><p class="dlg-b"><button class="btn" type="submit">OK</button><button class="btn" type="button" data-close>Cancel</button></p></form>` });
-  }
-  if (el) show(el);
-}
-
-async function openRocket(id) {
-  const d = await data();
-  const r = d.rockets.fleet.find((x) => x.id === id);
-  if (!r) return;
-  show(winById("rocket-" + id) || create({ id: "rocket-" + id, title: r.name, icon: "rocket", cls: "w-rocket", body: V.rocketBody(d, id),
-    status: `<span>${V.esc(V.STATUS[r.state] || r.state)}</span><span>${V.esc(r.line)}</span>` }));
-}
-
-function shutDown(choice) {
-  if (choice === "restart") { location.href = "/"; return; }
-  if (choice === "map") {
-    wins.querySelectorAll(".win:not([hidden])").forEach((w) => close(w));
-    history.pushState({}, "", "/");
-    setTitle(null);
-    return;
-  }
-  const s = document.createElement("div");
-  s.className = "safe";
-  s.innerHTML = "<p>It's now safe to turn off<br>your computer.</p><small>Click anywhere to turn it back on.</small>";
-  s.addEventListener("click", () => s.remove());
-  document.body.appendChild(s);
-}
-
-document.addEventListener("submit", (e) => {
-  const f = e.target.closest("[data-shutdown]");
-  if (!f) return;
-  e.preventDefault();
-  const choice = new FormData(f).get("d");
-  close(f.closest(".win"));
-  shutDown(choice);
-});
-
-document.addEventListener("click", (e) => {
-  const t = e.target;
-  if (!startMenu.hidden && !t.closest("#start-menu") && !t.closest("[data-start]")) closeStart();
-  const a = t.closest("a[data-nav]");
-  if (a && a.origin === location.origin && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-    e.preventDefault();
-    if (a.dataset.ring) { const ring = JSON.parse(a.dataset.ring); go("/p/" + ring[Math.floor(Math.random() * ring.length)] + "/"); return; }
-    if (a.pathname === "/" && a.closest(".ql")) { shutDown("map"); return; }
-    go(a.pathname);
-    return;
-  }
-  const o = t.closest("[data-open]");
-  if (o) { e.preventDefault(); openExtra(o.dataset.open); return; }
-  const wall = t.closest("[data-wall]");
-  if (wall) { e.preventDefault(); enterWall(wallPanel(e.clientX)); return; }
-  if (t.closest("[data-pan]")) { const c = Math.round(pan.scrollLeft / geo.V); glide(c >= 2 ? 0 : (c + 1) * geo.V); return; }
-  if (t.closest("[data-start]")) { toggleStart(); return; }
-  const rk = t.closest("[data-rocket]");
-  if (rk) { openRocket(rk.dataset.rocket); return; }
-  const w = t.closest(".win");
-  if (w && t.closest("[data-close]")) { close(w); return; }
-  if (w && t.closest("[data-min]")) { w.classList.add("is-min"); w.classList.remove("on"); renderTasks(); lockForWindows(); return; }
-  if (w && t.closest("[data-max]")) { w.classList.toggle("is-max"); return; }
-  const task = t.closest("[data-task]");
-  if (task) {
-    const tw = winById(task.dataset.task);
-    if (!tw) return;
-    if (tw.classList.contains("on") && !tw.classList.contains("is-min")) { tw.classList.add("is-min"); tw.classList.remove("on"); renderTasks(); lockForWindows(); }
-    else show(tw);
-    return;
-  }
-  if (t.closest("[data-midi]")) { toggleMidi(); return; }
-  if (t.closest("[data-mascot]")) {
-    e.preventDefault();
-    let off = false;
-    try { off = localStorage.getItem("gzowoAvatarOff") === "1"; localStorage.setItem("gzowoAvatarOff", off ? "0" : "1"); } catch (err) {}
-    window.dispatchEvent(new CustomEvent("gz:mascot", { detail: off }));
-    closeStart();
-  }
-});
-
-wins.addEventListener("pointerdown", (e) => {
-  const w = e.target.closest(".win");
-  if (!w) return;
-  focus(w);
-  if (mode !== "land" || w.classList.contains("is-max")) return;
-  const tb = e.target.closest(".tb");
-  if (!tb || tb.parentNode !== w || e.target.closest("button")) return;
-  e.preventDefault();
-  const r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
-  const mv = (ev) => { w.style.left = clampX(ev.clientX - ox, r.width) + "px"; w.style.top = clampY(ev.clientY - oy) + "px"; };
-  const done = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", done); };
-  addEventListener("pointermove", mv);
-  addEventListener("pointerup", done);
-});
-
-document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || painting) return;
-  if (!startMenu.hidden) { closeStart(); return; }
-  const top = [...wins.querySelectorAll(".win.on:not([hidden])")][0];
-  if (top && !e.target.closest("input, textarea")) close(top);
-});
-
-window.gzDesk = {
-  open(spec) {
-    closeStart();
-    if (painting) exitWall();
-    const el = winById(spec.id) || create(spec);
-    show(el);
-    return el;
-  },
-  close(id) { const el = winById(id); if (el) close(el); },
-  find: winById,
-  hideStart() { closeStart(); },
+const api = {
+  open(spec) { menu(false); return show(winOf(spec.id) || make(spec)); },
+  find: winOf, close, go, isOpen: () => !!current(), painting: () => painting, geo: () => geo, toast: (t) => toast(t),
 };
 
-const mural = createMural(muralEl, { onExit: () => exitWall() });
-const life = createLife(world);
-const blimps = createBlimps(world, { calm });
-const weather = createWeather({ world, mapCanvas });
-const launch = createLaunch(world), garden = createGarden(world), fishing = createFishing(world);
-const hangar = createHangar(world), board = createBoard(world), claw = createClaw(world), folks = createFolks(world);
-const bank = createBank(world), exchange = createExchange(world), museum = createMuseum(world), coaster = createCoaster(world, { riders: () => folks.riders() });
-const blog = createBlog(desk, { data });
-const cards = createCards(world);
-const night = createNight(world), camp = createCamp(world), cinema = createCinema(world), pets = createPets(world), printer = createPrinter(world);
-let wallP = 0, panT = 0;
-
-function wallPanel(x) {
-  const r = muralEl.getBoundingClientRect();
-  return Math.max(0, Math.floor((x - r.left) / geo.face.w));
+async function extra(id) {
+  menu(false);
+  let el = winOf(id);
+  if (!el) {
+    const d = await data();
+    el = id === "about" ? make({ id, title: "About Gzowo Labs", icon: "computer", cls: "w-small", body: V.aboutBody(d) }) : make({ id: "newest", title: "What is new", icon: "folder", cls: "w-explorer", body: V.newestBody(d) });
+  }
+  show(el);
 }
 
-function panned() {
-  panT = 0;
-  if (!geo) return;
-  const c = Math.round(pan.scrollLeft / geo.V);
-  panBtn.hidden = painting;
-  panBtn.dataset.dir = c >= 2 ? "l" : "r";
-  panBtn.setAttribute("aria-label", ["Walk to the other half of the plot", "Walk on to Gzowo Street", "Walk back to the start of the plot"][Math.min(2, c)]);
+/* start menu */
+function menu(open) {
+  if (startMenu.hidden === !open) return;
+  startBtn.setAttribute("aria-expanded", String(open));
+  if (open) { startMenu.hidden = false; $("[data-mascot-on]").textContent = store("gzowoAvatarOff") === "1" ? "off" : "on"; }
+  startMenu.getAnimations().forEach((a) => a.cancel());
+  const K = [{ transform: "translateY(24px) scale(.96)", opacity: 0 }, { transform: "none", opacity: 1 }];
+  if (calm) { startMenu.hidden = !open; return; }
+  const a = startMenu.animate(open ? K : K.slice().reverse(), { duration: open ? 320 : 130, easing: open ? SPRING : "ease-in" });
+  if (!open) a.finished.then(() => { startMenu.hidden = true; }).catch(() => {});
 }
-pan.addEventListener("scroll", () => { if (!panT) panT = requestAnimationFrame(panned); }, { passive: true });
-
-function glide(x) {
-  try { localStorage.setItem("gl-panned", "1"); } catch (e) {}
-  panBtn.classList.add("is-known");
-  pan.scrollTo({ left: x, behavior: calm ? "auto" : "smooth" });
-}
-
-pan.addEventListener("wheel", (e) => {
-  if (mode !== "land" || painting || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-  e.preventDefault();
-  pan.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1);
-}, { passive: false });
-
-document.addEventListener("keydown", (e) => {
-  if (painting || (e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.target.closest && e.target.closest("input, textarea, select, .win")) return;
-  pan.scrollBy({ left: (e.key === "ArrowRight" ? 1 : -1) * geo.V * 0.4, behavior: calm ? "auto" : "smooth" });
-});
-
-function aim() {
-  if (mode === "tall") return;
-  const hole = mural.hole(), m = geo.face;
-  world.style.transition = "none";
-  world.style.transform = "none";
-  const wr = world.getBoundingClientRect();
-  const f = mural.frame(hole), s = (f.k * 1000) / m.w;
-  const tx = hole.left + f.left - wr.left - (m.x + wallP * m.w) * s;
-  const ty = hole.top + f.top - wr.top - m.y * s;
-  void world.offsetWidth;
-  world.style.transition = calm ? "none" : "";
-  world.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
+let toastT = 0;
+function toast(text) {
+  let t = $(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = text; t.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3200);
 }
 
-function enterWall(p = 0) {
+/* the wall: the camera moves in, the plot in front slides past it, then the tools arrive */
+const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs"), fetch(desk.dataset.snap).then((r) => r.json()).catch(() => null), css("/assets/wall.css")]).then(([m, snap]) => (mural = m.createMural($("[data-mural]"), { snap, onExit: leaveWall }))).catch((e) => { muralP = null; throw e; }));
+const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
+let camA = null;
+function camera(inward) {
+  const w = geo.wall, hole = mural.hole(), f = mural.frame(hole), face = { x: w.x + (w.w * 2) / 404, y: w.y + (w.h * 13) / 147, w: (w.w * 400) / 404 };
+  const wr = world.getBoundingClientRect(), T = world.style.transform; world.style.transform = "none"; const base = world.getBoundingClientRect(); world.style.transform = T;
+  const s = (f.k * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
+  const fx = face.x + face.w / 2, fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 620, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
+  [world, stage].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
+  world.style.transformOrigin = "0 0"; stage.style.transformOrigin = `${fx}px ${fy}px`;
+  const A = [{ transform: "none" }, { transform: to }], B = [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.45 }, { transform: "scale(2.6) translateY(90px)", opacity: 0 }];
+  const o = { duration: dur, easing: ease, fill: "forwards", direction: inward ? "normal" : "reverse" };
+  camA = [world.animate(A, o), stage.animate(B, o)];
+  return camA[0].finished;
+}
+async function enterWall() {
   if (painting) return;
-  closeStart();
-  wallP = p;
+  menu(false); close();
   painting = true;
-  panBtn.hidden = true;
-  root.classList.add("lock");
-  desk.classList.add("is-painting");
-  life.pause(true);
-  folks.pause(true);
-  blimps.pause(true);
-  weather.stop();
-  aim();
-  setTimeout(() => { if (painting) { mural.enter(wallP); mural.resize(); } }, calm ? 0 : 680);
+  root.classList.add("to-wall");
+  try { await wallMod(); } catch (e) { painting = false; root.classList.remove("to-wall"); toast("The wall did not load. Check your connection and try again."); return; }
+  if (geo.mode === "tall") { const y = geo.wall.y + geo.wall.h / 2 - innerHeight / 2; if (Math.abs(scrollY - y) > 40) { scrollTo({ top: y, behavior: calm ? "auto" : "smooth" }); await new Promise((r) => setTimeout(r, calm ? 0 : 420)); } }
+  root.classList.add("painting");
+  emit("gz:wall", true);
+  mural.warm();
+  await camera(true).catch(() => {});
+  if (painting) mural.enter(0);
 }
-
-function exitWall() {
+async function leaveWall() {
   if (!painting) return;
   painting = false;
+  const made = mural.made();
   mural.exit();
-  life.pause(false);
-  folks.pause(false);
-  blimps.pause(false);
-  if (mural.made()) setTimeout(() => window.dispatchEvent(new CustomEvent("gz:painted")), 900);
-  world.style.transform = "";
-  desk.classList.remove("is-painting");
-  root.classList.remove("lock");
-  panned();
-  setTimeout(() => mural.resize(), 700);
+  await camera(false).catch(() => {});
+  camA.forEach((a) => a.cancel());
+  root.classList.remove("painting", "to-wall");
+  emit("gz:wall", false);
+  if (made) emit("gz:painted");
 }
 
-function tick() {
-  const d = new Date(), h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0");
-  clock.textContent = ((h % 12) || 12) + ":" + m + " " + (h < 12 ? "AM" : "PM");
-  clock.title = d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-}
+/* search and the finder, inside Arcade and Lab */
+document.addEventListener("input", (e) => { if (e.target.matches("[data-search]")) run("finder", "search", e.target.closest(".win"), e.target.value); });
 
-function counter() {
-  const out = desk.querySelector("[data-counter]");
-  const paint = (n) => { out.textContent = String(typeof n === "number" ? n : 0).padStart(8, "0"); out.title = "You are visitor number " + n; };
-  let counted = LOCAL.includes(location.hostname);
-  try { counted = counted || sessionStorage.getItem("gl-counted") === "1"; } catch (e) {}
-  const work = counted
-    ? fetch(DB + "/hits.json").then((r) => r.json())
-    : fetch(DB + "/.json", { method: "PATCH", body: JSON.stringify({ hits: { ".sv": { increment: 1 } } }) })
-      .then((r) => r.json())
-      .then((o) => { try { sessionStorage.setItem("gl-counted", "1"); } catch (e) {} return o && o.hits; });
-  work.then(paint).catch(() => paint(0));
-}
+document.addEventListener("click", (e) => {
+  const t = e.target, hit = (s) => t.closest(s);
+  if (!startMenu.hidden && !hit("#start-menu") && !hit("[data-start]")) { menu(false); if (!hit(".taskbar,.win,.spot")) return; }
+  const plain = !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0, nav = hit("a[data-nav]");
+  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot") || hit(".place"); if (nav.dataset.tab && current() && current().dataset.sec === nav.dataset.tab && current().dataset.win.startsWith("sec-")) close(); else go(nav.pathname); return; }
+  const spot = hit(".spot");
+  if (spot) from = spot;
+  const act = [["[data-open]", (x) => extra2(x.dataset.open)], ["[data-wall]", enterWall], ["[data-book]", () => run("book")], ["[data-cinema]", () => run("billboard")], ["[data-fish]", () => run("fishing", "start")],
+    ["[data-launch]", () => { close(); run("launch", "go"); }], ["[data-robot]", () => run("chat", "toggle")], ["[data-finder]", (x) => run("finder", "toggle", x.closest(".win"))], ["[data-surprise]", () => data().then((d) => go(`/p/${pick(d.projects).slug}/`))],
+    ["[data-start]", () => menu(startMenu.hidden)], ["[data-close]", close], ["[data-rocket]", (x) => data().then((d) => { const r = d.rockets.fleet.find((q) => q.id === x.dataset.rocket); if (r) show(winOf("rocket-" + r.id) || make({ id: "rocket-" + r.id, sec: "rockets", title: r.name, cls: "w-project", back: ["/rockets/", "Rockets"], body: V.rocketBody(d, r.id) })); })],
+    ["[data-mascot]", () => { const off = store("gzowoAvatarOff") === "1"; store("gzowoAvatarOff", off ? "0" : "1"); menu(false); run("jurek", "set", off); }]].find(([s]) => hit(s));
+  if (act) { e.preventDefault(); const el = hit(act[0]); if (!hit("[data-start]")) menu(false); act[1](el); return; }
+  if (current() && !hit(".win") && !hit(".chat") && hit("#world")) close();
+});
+const extra2 = (id) => (id === "reviews" ? (menu(false), show(winOf("reviews"))) : extra(id));
+document.addEventListener("keydown", (e) => {
+  if (painting) return;
+  if (e.key === "Escape") { if (!startMenu.hidden) menu(false); else if (current()) close(); }
+  if (e.key === "/" && !e.target.closest("input,textarea")) { const s = current() && $("[data-search]", current()); if (s) { e.preventDefault(); s.focus(); } }
+});
 
-let audio = null, beat = 0, step = 0;
-const NOTES = [523, 659, 784, 659, 587, 494, 587, 523, 440, 523, 659, 523];
-function toggleMidi() {
-  const b = desk.querySelector("[data-midi]");
-  if (beat) { clearInterval(beat); beat = 0; b.setAttribute("aria-pressed", "false"); return; }
-  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-  audio.resume();
-  b.setAttribute("aria-pressed", "true");
-  step = 0;
-  const note = () => {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = "square"; o.frequency.value = NOTES[step++ % NOTES.length];
-    g.gain.setValueAtTime(0.05, audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.22);
-    o.connect(g).connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + 0.24);
-  };
-  note();
-  beat = setInterval(note, 250);
+/* visitors, clock and the parts that can wait */
+const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+function visit() {
+  if (LOCAL) return;
+  try { if (sessionStorage.getItem("gl-counted")) return; sessionStorage.setItem("gl-counted", "1"); } catch (e) {}
+  fetch(DB + "/.json", { method: "PATCH", body: JSON.stringify({ hits: { ".sv": { increment: 1 } } }) }).catch(() => {});
 }
+const idle = (fn, ms) => setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(fn, { timeout: 2000 }), ms);
 
-function billboard() {
-  const q = world.querySelector("[data-bb]");
-  if (!q) return;
-  fetch(DB + "/reviews.json").then((r) => r.json()).then((d) => {
-    const plain = /^[\p{L}\p{N}\s.,!?'"():;-]+$/u;
-    const list = Object.entries(d || {}).filter(([, v]) => v && v.s >= 4 && typeof v.m === "string" && v.m.trim().length >= 4 && v.m.length <= 60 &&
-      !/^\s*test\s*$/i.test(v.m) && plain.test(v.m) && (!v.n || (v.n.length <= 24 && plain.test(v.n))));
-    if (!list.length) return;
-    let last = "";
-    try { last = localStorage.getItem("gl-bb") || ""; } catch (e) {}
-    const pool = list.length > 1 ? list.filter(([k]) => k !== last) : list;
-    const [key, pick] = pool[Math.floor(Math.random() * pool.length)];
-    try { localStorage.setItem("gl-bb", key); } catch (e) {}
-    q.textContent = "\u201C" + pick.m.trim() + "\u201D - " + (pick.n || "a web surfer");
-    q.classList.toggle("is-long", pick.m.length > 30);
-  }).catch(() => {});
-}
-
-function init() {
-  layout();
-  try { if (localStorage.getItem("gl-panned") === "1") panBtn.classList.add("is-known"); } catch (e) {}
-  playBoot({ world, mapCanvas, ready: mapReady, desk });
-  billboard();
-  wins.querySelectorAll(".win:not([hidden])").forEach((w) => { position(w); focus(w); });
-  const main = wins.querySelector(".win[data-route]:not([hidden])");
-  if (main) focus(main);
-  lockForWindows();
-  renderTasks();
-  tick();
-  setInterval(tick, 15000);
-  counter();
-  if (location.hash === "#guestbook") openExtra("guestbook");
-  addEventListener("resize", () => {
-    clearTimeout(resizeT);
-    resizeT = setTimeout(() => { layout(); if (painting) aim(); }, 120);
-  });
-  addEventListener("gl-wall-kinds", () => {
-    const art = world.querySelector("[data-wall-art]");
-    if (art && geo) drawWall(art, Math.ceil(geo.run.w / geo.run.k), geo.short);
-  });
-  data().then((d) => {
-    const news = (V.newsWin(d).match(/<ul class="news">[\s\S]*?<\/ul>/) || [""])[0], tag = V.esc(d.site.tagline).replace(/\. /g, ".<br>");
-    blimps.notes({ welcome: `<img class="bl-logo" src="/assets/gzowo-labs-logo-black.svg" alt="Gzowo Labs" width="430" height="67"><span class="bl-tag">${tag}</span>`, news: `<b class="bl-h">News</b>${news}` });
-  }).catch(() => {});
-  desk.classList.add("is-ready");
-}
-
-init();
+layout();
+const first = $(".win[data-route]:not([hidden])", wins);
+if (first) { root.classList.add("has-win"); const t = $(`[data-tab="${first.dataset.sec}"]`); if (t) t.setAttribute("aria-current", ""); }
+tick(); setInterval(tick, 20000);
+addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(layout, 100); });
+const pics = [...stage.querySelectorAll("img.spr")];
+Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+  root.classList.add("ready");
+  idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1" && !calm) load("jurek"); }, 250);
+  idle(() => load("billboard"), 900);
+  idle(visit, 2500);
+  if (location.hash === "#guestbook") run("book");
+});
+$("[data-wall].spot").addEventListener("pointerenter", () => wallMod().catch(() => {}), { once: true });

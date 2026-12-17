@@ -1,16 +1,8 @@
-/* Gzowo Labs fishing: click the dock and Jurek walks down with a rod, casts into the Narew and waits. When the float dips, click quickly
-   to hook the fish. Eleven river fish, an old boot and a very rare golden fish, each with a size, and the biggest catches go into a records table. */
+/* Gzowo Labs fishing: Jurek walks to the end of the dock, casts and waits. When the float dips, click anywhere to hook the fish. */
 
+import { DB, PLOT, R, bad, esc, emit, wait, calm } from "/assets/util.mjs";
 import { pix } from "/assets/life.mjs";
-import { FROZEN } from "/assets/season.mjs";
 
-const DB = "https://raft-e8d47-default-rtdb.firebaseio.com";
-const LOCAL = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
-const PLOT = LOCAL.includes(location.hostname) || location.protocol === "file:" ? "plotDev" : "plot";
-const R = (a, b) => a + Math.random() * (b - a);
-const BAD = /(kurw|chuj|huj|pierdol|spierdal|wypierd|zajeb|jebac|jebi|jeban|jebn|pizd|fuck|shit|bitch|nigg|fagg|cunt|porn|hitler|nazi|cwel|kutas|szmat|dziwk)/;
-const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b", "@": "a", $: "s", "!": "i" };
-const bad = (s) => BAD.test(String(s).toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[0134578@$!]/g, (c) => LEET[c]).replace(/[^a-z]/g, ""));
 const SPECIES = [
   ["roach", "Roach", 30, 12, 35, "#aeb8c2", "#eef2f5", "#e3843a", "", 2.7],
   ["perch", "Perch", 24, 10, 45, "#9bb05a", "#e6e2b0", "#f09a3a", "stripes", 2.4],
@@ -26,7 +18,7 @@ const SPECIES = [
   ["boot", "Old boot", 4, 28, 30, "#5b3a20", "#3a2412", "#8a5a36", "boot", 1],
   ["golden", "Golden fish", 0.7, 15, 30, "#ffd84a", "#fff2a8", "#f0a81e", "shine", 2.4],
 ];
-const BOB = pix([[".W.", "WWW", "OOO", ".O."]], { W: "#ffffff", O: "#ff9a1f" });
+const BOB = pix([[".W.", "WWW", "OOO", ".O."]], { W: "#ffffff", O: "#e2463c" });
 
 function fishArt(cv, sp) {
   const [, , , , , body, belly, fin, mark, shape] = sp, k = 6, W = 40, H = 18;
@@ -70,151 +62,79 @@ function pickFish() {
   return { sp, cm };
 }
 
-export function createFishing(world) {
-  const spots = world.querySelector(".spots");
-  const dock = document.createElement("button");
-  dock.type = "button";
-  dock.className = "spot spot-dock";
-  dock.setAttribute("aria-label", "Dock, go fishing");
-  dock.innerHTML = `<span class="spot-l"><b>Fishing</b><em>click the dock</em></span>`;
-  spots.append(dock);
-  let g = null, state = "idle", tip = null, bob = null, line = null, hole = null, raf = 0, timers = [], box = null, readyT = 0, at = [0, 0];
 
-  const later = (f, ms) => timers.push(setTimeout(f, ms));
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
-
-  function fallbackTip() { const [x, y] = g.fish.stand; return [x + g.fish.side * g.person * 0.55, y - g.person * 0.75]; }
+export function create({ stage, desk }) {
+  let g = null, state = "idle", run = 0, float = null, line = null, tip = null, at = [0, 0], raf = 0, hooked = null;
+  const jurek = () => import("/assets/jurek.mjs").then(() => window.gzLoad("jurek"));
+  const put = (cls) => { const e = document.createElement("i"); e.className = cls; stage.append(e); return e; };
 
   function draw() {
     raf = 0;
-    if (!bob) return;
-    const [tx, ty] = (tip && tip()) || fallbackTip(), dx = at[0] - tx, dy = at[1] - ty, len = Math.hypot(dx, dy);
-    line.style.cssText = `left:${tx}px;top:${ty}px;width:${len}px;transform:rotate(${Math.atan2(dy, dx)}rad);z-index:${Math.round(g.fish.stand[1]) + 5}`;
-    bob.style.transform = `translate(${at[0]}px,${at[1]}px)`;
+    if (!float) return;
+    const [tx, ty] = tip(), dx = at[0] - tx, dy = at[1] - ty;
+    line.style.cssText = `left:${tx}px;top:${ty}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)`;
+    float.style.transform = `translate(${at[0]}px,${at[1]}px)`;
     raf = requestAnimationFrame(draw);
   }
+  function clear() { if (float) { float.remove(); line.remove(); } float = line = null; state = "idle"; hooked = null; }
+  const fly = (a, b, ms, arc) => new Promise((res) => { const t0 = performance.now(), me = run; (function f(n) { const u = Math.min(1, (n - t0) / ms); if (me !== run) return res(); at = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * arc]; u < 1 ? requestAnimationFrame(f) : res(); })(t0); });
 
-  function ring(x, y, w) {
-    const e = document.createElement("i");
-    const k = Math.max(1.6, 2.2 * g.s);
-    e.className = "life-splash";
-    e.style.cssText = `position:absolute;left:${x - w / 2}px;top:${y - w * 0.18}px;width:${w}px;height:${w * 0.36}px;z-index:${Math.round(g.river[0]) + 2};--k:${k.toFixed(2)}`;
-    world.append(e);
-    setTimeout(() => e.remove(), 800);
-  }
-
-  function start() {
-    if (!g) return;
-    clear();
-    closeBox();
-    state = "walking";
-    tip = null;
-    dispatchEvent(new CustomEvent("gz:fish-go"));
-    readyT = setTimeout(() => ready(null), 450);
-  }
-
-  function ready(fn) {
-    if (state !== "walking") return;
-    clearTimeout(readyT);
-    tip = fn;
+  async function start() {
+    if (state === "bite") { hooked && hooked(true); return; }
+    if (state !== "idle") return;
+    const me = ++run, J = await jurek().catch(() => null);
+    desk.close();
+    if (!J) return;
+    J.set(true); state = "walking";
+    await J.ready;
+    if (!(await J.walkToDock()) || me !== run) { if (me === run) state = "idle"; return; }
     state = "casting";
-    const [tx, ty] = (tip && tip()) || fallbackTip(), to = [g.fish.bob[0] + R(-0.15, 0.15) * g.person, g.fish.bob[1] + R(-0.05, 0.05) * g.person];
-    bob = document.createElement("i");
-    bob.className = "fish-bob";
-    bob.style.setProperty("--bob", BOB);
-    bob.style.setProperty("--k", Math.max(2, 2.4 * g.s).toFixed(2));
-    bob.style.zIndex = Math.round(to[1]) + 1;
-    line = document.createElement("i");
-    line.className = "fish-line";
-    world.append(line, bob);
-    if (FROZEN) {
-      const k = Math.max(2, 2.4 * g.s);
-      hole = document.createElement("i");
-      hole.className = "fish-hole";
-      hole.style.cssText = `left:${to[0] - 5 * k}px;top:${to[1] - 1.5 * k}px;width:${10 * k}px;height:${4 * k}px;z-index:${Math.round(to[1])};--k:${k.toFixed(2)}`;
-      world.append(hole);
-    }
-    const t0 = performance.now();
-    const fly = (now) => {
-      const u = Math.min(1, (now - t0) / 520);
-      at = [tx + (to[0] - tx) * u, ty + (to[1] - ty) * u - Math.sin(Math.PI * u) * g.person * 0.6];
-      if (u < 1) requestAnimationFrame(fly);
-      else { ring(to[0], to[1], g.person * 0.35); wait(); }
-    };
-    requestAnimationFrame(fly);
-    if (!raf) raf = requestAnimationFrame(draw);
-  }
-
-  function wait() {
+    tip = await J.cast();
+    if (me !== run) return;
+    const to = [g.pier.end[0] + g.person * (g.mode === "tall" ? 0.9 : 1.15) + R(-8, 8) * g.s, g.river[0] + (g.river[1] - g.river[0]) * 0.62];
+    float = put("float"); float.style.backgroundImage = BOB; line = put("line"); at = tip(); draw();
+    await fly(tip(), to, 520, g.person * 0.7);
+    if (me !== run) return;
+    window.gzRipple(to[0], to[1], 46 * g.s);
     state = "waiting";
-    const bite = R(2600, 7500);
-    for (let t = R(700, 1600); t < bite - 500; t += R(900, 1800)) later(() => { if (state === "waiting" && bob) { bob.classList.remove("is-nibble"); void bob.offsetWidth; bob.classList.add("is-nibble"); } }, t);
-    later(() => {
-      if (state !== "waiting") return;
-      state = "bite";
-      bob.classList.add("is-bite");
-      ring(at[0], at[1], g.person * 0.5);
-      dispatchEvent(new CustomEvent("gz:fish-bite"));
-      later(() => { if (state === "bite") miss(); }, 1150);
-    }, bite);
+    const bite = R(2400, 6500); let t = 0;
+    while (t < bite) { const d = Math.min(bite - t, R(800, 1600)); await wait(d); if (me !== run) return; t += d; if (t < bite) { float.classList.remove("nib"); void float.offsetWidth; float.classList.add("nib"); } }
+    state = "bite"; float.classList.add("bite"); window.gzRipple(at[0], at[1], 70 * g.s); emit("gz:bite");
+    const ok = await new Promise((res) => { hooked = res; setTimeout(() => res(false), 1400); });
+    if (me !== run) return;
+    if (!ok) { clear(); emit("gz:fish", "miss"); say(`<p class="big">It got away</p><p>Click anywhere as soon as the float dips.</p>`, "Try again"); return; }
+    window.gzRipple(at[0], at[1], 80 * g.s);
+    await fly(at.slice(), tip(), 420, g.person * 0.5);
+    clear(); show(pickFish());
   }
+  document.addEventListener("pointerdown", (e) => { if (state === "bite") { e.preventDefault(); e.stopPropagation(); hooked(true); } }, true);
 
-  function hook() {
-    clear();
-    state = "reeling";
-    const from = at.slice(), t0 = performance.now(), catchIt = pickFish();
-    const reel = (now) => {
-      const u = Math.min(1, (now - t0) / 450), [tx, ty] = (tip && tip()) || fallbackTip();
-      at = [from[0] + (tx - from[0]) * u, from[1] + (ty - from[1]) * u];
-      if (u < 1) requestAnimationFrame(reel); else { finish(); show(catchIt); }
-    };
-    requestAnimationFrame(reel);
-    ring(from[0], from[1], g.person * 0.6);
+  function say(body, again) {
+    const el = desk.open({ id: "fishing", title: "Fishing", cls: "w-dialog", body: "<div></div>" });
+    el.querySelector(".wb").innerHTML = `<div class="xb center">${body}<p class="acts"><button class="btn go" type="button" data-again>${again}</button><button class="btn" type="button" data-top>Records</button></p></div>`;
+    return el;
   }
-
-  function miss() {
-    clear();
-    finish();
-    dispatchEvent(new CustomEvent("gz:fish-done", { detail: { miss: true } }));
-    say(`<p class="fish-big">It got away!</p><p>Click as soon as the float dips.</p>`, `<button class="btn" type="button" data-fish-again>Try again</button>`);
-  }
-
-  function finish() {
-    if (bob) bob.remove();
-    if (line) line.remove();
-    if (hole) hole.remove();
-    bob = line = hole = null;
-    state = "idle";
-  }
-
-  function closeBox() { if (box) { box.remove(); box = null; } }
-
-  function say(body, actions) {
-    closeBox();
-    box = document.createElement("section");
-    box.className = "win fishbox";
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Fishing");
-    box.innerHTML = `<header class="tb"><span class="tb-t">Gone fishing</span><span class="tb-btns"><button class="tb-x" type="button" data-fish-close aria-label="Close"></button></span></header><div class="fish-b">${body}</div><p class="fish-act">${actions}<button class="btn" type="button" data-fish-top>Records</button><button class="btn" type="button" data-fish-close>Close</button></p>`;
-    document.body.append(box);
-    return box;
-  }
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest('[data-win="fishing"]')) return;
+    if (e.target.closest("[data-again]")) { desk.close(); setTimeout(start, 60); } else if (e.target.closest("[data-top]")) records();
+  });
+  addEventListener("gz:close", (e) => { if (e.detail === "fishing") setTimeout(() => { if (state === "idle") jurek().then((J) => J.leaveDock()); }, 500); });
 
   async function top() {
     try {
-      const d = await (await fetch(`${DB}/${PLOT}/fish.json?orderBy="c"&limitToLast=10`)).json();
+      const d = await (await fetch(`${DB}/${PLOT}/fish.json?orderBy=%22c%22&limitToLast=10`)).json();
       return Object.values(d || {}).filter((v) => v && typeof v.c === "number").sort((a, b) => b.c - a.c);
     } catch (e) { return null; }
   }
 
   async function show({ sp, cm }) {
-    dispatchEvent(new CustomEvent("gz:fish-done", { detail: { name: sp[1], cm, key: sp[0] } }));
+    emit("gz:fish", sp[0] === "boot" ? "boot" : "caught");
     const what = sp[0] === "boot" ? "an old boot" : sp[0] === "golden" ? "the golden fish!" : `${/^[aeiou]/i.test(sp[1]) ? "an" : "a"} ${sp[1].toLowerCase()}`;
-    const b = say(`<canvas class="fish-art"></canvas><p class="fish-big">You caught ${what}</p><p>${sp[0] === "boot" ? "Size 44. Somebody is missing a boot." : `${cm} cm`}</p><div data-fish-rec></div>`, `<button class="btn" type="button" data-fish-again>Fish again</button>`);
+    const b = say(`<canvas class="fish-art"></canvas><p class="big">You caught ${what}</p><p>${sp[0] === "boot" ? "Size 44. Somebody is missing a boot." : `${cm} cm`}</p><div data-fish-rec></div>`, "Fish again");
     fishArt(b.querySelector("canvas"), sp);
     if (sp[0] === "boot") return;
     const list = await top();
-    if (!list || !box || box !== b) return;
+    if (!list || !b.isConnected) return;
     if (list.length >= 10 && cm <= list[list.length - 1].c) return;
     const rec = b.querySelector("[data-fish-rec]");
     rec.innerHTML = `<form class="fish-form"><p><b>That is a top 10 catch!</b> Your name for the records:</p><p><input name="n" maxlength="16" required autocomplete="nickname" aria-label="Your name"> <button class="btn" type="submit">Save</button></p><p class="fish-note"></p></form>`;
@@ -225,44 +145,19 @@ export function createFishing(world) {
       e.target.querySelector("button").disabled = true;
       fetch(`${DB}/${PLOT}/fish.json`, { method: "POST", body: JSON.stringify({ n, s: sp[0], c: cm, t: { ".sv": "timestamp" } }) })
         .then((r) => { if (!r.ok) throw r.status; return r.json(); })
-        .then((d) => { if (d && d.name) dispatchEvent(new CustomEvent("gz:fish-saved", { detail: { id: d.name } })); return records(); })
+        .then((d) => { return records(); })
         .catch(() => { note.textContent = "The records are offline, try later."; e.target.querySelector("button").disabled = false; });
     });
   }
 
   async function records() {
-    const b = say(`<p class="fish-big">Biggest catches</p><table class="fish-top"><tbody><tr><td>Loading...</td></tr></tbody></table>`, `<button class="btn" type="button" data-fish-again>Go fishing</button>`);
+    const b = say(`<p class="big">Biggest catches</p><table class="fish-top"><tbody><tr><td>Loading...</td></tr></tbody></table>`, "Go fishing");
     const list = await top();
-    if (box !== b) return;
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    if (!b.isConnected) return;
     const name = (k) => (SPECIES.find((s) => s[0] === k) || [k, k])[1];
     b.querySelector("tbody").innerHTML = !list ? "<tr><td>The records are offline.</td></tr>" : !list.length ? "<tr><td>Nobody has caught anything yet. Be the first!</td></tr>"
       : list.map((v, i) => `<tr><td>${i + 1}.</td><td>${esc(v.n)}</td><td>${esc(name(v.s))}</td><td>${v.c} cm</td></tr>`).join("");
   }
 
-  dock.addEventListener("click", (e) => {
-    e.preventDefault();
-    if (state === "bite") { hook(); return; }
-    if (state === "idle") start();
-  });
-  document.addEventListener("pointerdown", (e) => {
-    if (state === "bite" && !e.target.closest(".win, .paint, .start-m, .taskbar")) { e.preventDefault(); hook(); }
-  }, true);
-  document.addEventListener("click", (e) => {
-    if (!box || !box.contains(e.target)) return;
-    if (e.target.closest("[data-fish-close]")) { closeBox(); dispatchEvent(new CustomEvent("gz:fish-leave")); }
-    else if (e.target.closest("[data-fish-again]")) start();
-    else if (e.target.closest("[data-fish-top]")) records();
-  });
-  addEventListener("gz:fish-ready", (e) => ready(e.detail && e.detail.tip));
-  addEventListener("gz:fish-ack", () => { clearTimeout(readyT); readyT = setTimeout(() => ready(null), 20000); });
-
-  return {
-    layout(geo) {
-      g = geo;
-      const d = geo.river_props[0];
-      Object.assign(dock.style, { left: d.x + "px", top: d.y + "px", width: d.w + "px", height: d.h + "px", zIndex: Math.round(d.y + d.h) });
-      if (state !== "idle") { clear(); finish(); }
-    },
-  };
+  return { start, layout(geo) { g = geo; run++; clear(); } };
 }
