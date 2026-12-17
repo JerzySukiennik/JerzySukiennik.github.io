@@ -28,7 +28,7 @@ export function create({ stage, world }) {
   const onDock = (x, y) => { const d = g.places.dock; return y > d.y - 3 && Math.abs(x - d.cx) < d.w / 2 ? Math.round(d.base) + 2 : Math.round(y); };
   function moveTo(x, y, v, dt, kind = "walk", z = onDock(sp.x, sp.y)) { const dx = x - sp.x, dy = y - sp.y, d = Math.hypot(dx, dy), st = v * dt; if (d <= st) { sp.at(x, y, z); return true; } const f = face(dx, dy); sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(sp.x + dx / d * st, sp.y + dy / d * st, z); return false; }
   function route(pts, v, kind, z) { let i = 0; return (dt) => { if (i >= pts.length) return true; if (moveTo(pts[i][0], pts[i][1], v, dt, kind, z)) i++; return i >= pts.length; }; }
-  function along(to, v, kind) { return (dt) => { const away = job && g.mode === "tall" && (sp.y < scrollY - 20 || sp.y - g.person > scrollY + innerHeight), d = to - s, st = Math.min(Math.abs(d), v * (away ? 7 : 1) * dt), [x0, y0] = on_(s); s += Math.sign(d) * st; const [x, y] = on_(s), f = face(x - x0, y - y0); if (st > 0.01) sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(x, y); return Math.abs(to - s) < 0.5; }; }
+  function along(to, v, kind) { return (dt) => { const away = job && g.mode === "tall" && (sp.y < scrollY - 20 || sp.y - g.person > scrollY + innerHeight), d = to - s, st = Math.min(Math.abs(d), v * (away ? 9 : 1) * dt), [x0, y0] = on_(s); s += Math.sign(d) * st; const [x, y] = on_(s), f = face(x - x0, y - y0); if (st > 0.01) sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(x, y); return Math.abs(to - s) < 0.5; }; }
   const hold = (anim, ms, fps, loop = true) => { let t = 0; return (dt) => { if (!t) sp.play(anim, fps, loop); t += dt * 1000; return t >= ms; }; };
   const then = (fn) => () => { fn(); return true; };
 
@@ -38,7 +38,7 @@ export function create({ stage, world }) {
   function kayak(n) {
     if (!sp || !g) return;
     if (job) { say(LINES.busy, 1600); return; }
-    const el = boats[n], rim = rims[n], [hx, hy] = g.kayaks[n], far = hx > g.V / 2 ? g.V * 0.12 : g.V * 0.88, w = el.offsetWidth, sit = hy - 12 * g.s, left = hx < g.places.dock.cx, side = left ? g.pier.near : g.pier.end, RUN = g.speed * 2;
+    const el = boats[n], rim = rims[n], [hx, hy] = g.kayaks[n], far = hx > g.V / 2 ? g.V * 0.12 : g.V * 0.88, w = el.offsetWidth, sit = hy - 12 * g.s, left = hx < g.places.dock.cx, side = left ? g.pier.near : g.pier.end, RUN = g.speed * (g.mode === "tall" ? 3.6 : 2);
     const Z = Math.round(g.river[1]) + 2; let x = hx, t = 0, dir = 1;
     const draw = () => { const bob = Math.sin(t * 2.4) * 2 * g.s; el.style.transform = rim.style.transform = `translate(${x - hx}px,${bob}px) scaleX(${dir * BOW[n]})`; sp.at(x + (SEAT[n] - 0.5) * w * dir * BOW[n], sit + bob + sp.a.hip * sp.k, Z + 1); sp.el.style.clipPath = `inset(0 0 ${((sp.a.h - sp.a.ay + sp.a.hip - 3) * sp.k).toFixed(1)}px 0)`; };
     const row = (to) => { let x0, T = 0; return (dt) => { if (x0 === undefined) { x0 = x; dir = to > x ? 1 : -1; sp.play(dir > 0 ? "rowR" : "rowL", 13); } T += dt; t += dt; const D = Math.abs(to - x0) / (95 * g.s), u = clamp(T / D), e = u * u * (3 - 2 * u); x = x0 + (to - x0) * e; draw(); return u >= 1; }; };
@@ -56,7 +56,7 @@ export function create({ stage, world }) {
     if (fishing) return fishing.p;
     const f = (fishing = { there: false, leave: false }); f.p = new Promise((res) => (f.res = res));
     say(LINES.fishGo, 1800);
-    start([along(g.pier.s, g.speed * 2.1, "run"), route([...pierDown(), g.pier.end], g.speed * 1.5, "run"), then(() => { f.there = true; sp.play("fishR", 5); f.res(true); }), () => f.leave, then(() => { fishing = null; say(LINES.back); }), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "fish");
+    start([along(g.pier.s, g.speed * (g.mode === "tall" ? 3.6 : 2.1), "run"), route([...pierDown(), g.pier.end], g.speed * 1.5, "run"), then(() => { f.there = true; sp.play("fishR", 5); f.res(true); }), () => f.leave, then(() => { fishing = null; say(LINES.back); }), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "fish");
     return f.p;
   }
   function cast() { sp.play("idle"); sp.play("castR", 14, false); return new Promise((r) => setTimeout(() => { if (fishing) sp.play("fishR", 5); r(tip); }, 480)); }
