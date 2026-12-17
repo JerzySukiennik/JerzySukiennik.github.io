@@ -14,7 +14,7 @@ let geo = null, ctx = null, ctxP = null, from = null, mural = null, muralP = nul
 
 const data = () => ctx ? Promise.resolve(ctx) : ctxP || (ctxP = fetch(desk.dataset.src).then((r) => r.json()).then((d) => (ctx = d)));
 const isTall = () => innerWidth < 760 || (innerWidth < innerHeight && innerWidth < 1000);
-const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(z ?? b.zi ?? b.y + b.h)}`; };
+const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(z ?? b.zi ?? b.y + b.h)}${b.off ? ";visibility:hidden" : ""}`; };
 
 const wallEl = $(".spot-wall");
 world.insertBefore(wallEl, stage);
@@ -43,7 +43,7 @@ function layout(live) {
   if (!live || live.paint) paintGround(ground, geo);
   world.querySelectorAll(".spot[data-place]").forEach((el) => {
     const n = el.dataset.place, p = geo.pad;
-    if (n === "pad") box(el, { x: p.x, y: p.y - p.h, w: p.w, h: p.h }, p.zi); else if (n === "wall") box(el, geo.wall, 0); else { const o = geo.places[n], keep = n === "billboard"; box(el, o); el.firstElementChild.style.transform = bendCss(o, !keep); if (keep) el.querySelector(".spr").style.transform = o.flip ? "scaleX(-1)" : ""; }
+    if (n === "pad") box(el, { x: p.x, y: p.y - p.h, w: p.w, h: p.h, off: p.off }, p.zi); else if (n === "wall") box(el, geo.wall, 0); else { const o = geo.places[n], keep = n === "billboard"; box(el, o); el.firstElementChild.style.transform = bendCss(o, !keep); if (keep) el.querySelector(".spr").style.transform = o.flip ? "scaleX(-1)" : ""; }
   });
   pad.layout(geo); wallEl.style.setProperty("--u", (geo.wall.h / 147).toFixed(4));
   /* pictures that stay are kept, so nothing blinks */

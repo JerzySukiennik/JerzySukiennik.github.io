@@ -87,7 +87,7 @@ export function create({ stage, world, desk }) {
     if (clip) { const w = a.sp.a.w * a.sp.k, h = a.sp.a.h * a.sp.k, l = a.x - a.sp.a.ax * a.sp.k, t = a.y - a.sp.a.ay * a.sp.k; a.sp.el.style.clipPath = `inset(${Math.max(0, clip.y - t)}px ${Math.max(0, l + w - clip.x - clip.w)}px ${Math.max(0, t + h - clip.y - clip.h)}px ${Math.max(0, clip.x - l)}px)`; const dark = !clip.dark ? 0 : clamp((clip.y + clip.h - a.y) / (14 * g.s)); a.sp.el.style.filter = dark > 0.02 ? `brightness(${(1 - dark * 0.8).toFixed(2)})` : ""; } else if (a.sp.el.style.clipPath) { a.sp.el.style.clipPath = a.sp.el.style.filter = ""; } }
   const done = (a) => new Promise((r) => a.todo.push(() => { r(); return true; })), stand = (a, w) => a.todo.push(() => { a.sp.play(w || "idle", w === "wave" ? 12 : 6); put(a, a.z); return true; });
   const labDoor = () => { const d = g.door; return { x: d.x, y: d.y, w: d.w, h: d.h + 3 * g.s, dark: true }; };
-  function doors() { const d = g.door; if (!door.el) { door.el = div("labdoor"); door.leaf = document.createElement("b"); door.el.append(door.leaf); } door.el.style.cssText = `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.h}px;z-index:${Math.round(d.base) + 1};transform:${d.css || "none"}`; }
+  function doors() { const d = g.door; if (!door.el) { door.el = div("labdoor"); door.leaf = document.createElement("b"); door.el.append(door.leaf); } door.el.style.cssText = `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.h}px;z-index:${Math.round(d.base) + 1};transform:${d.css || "none"}${g.places.lab.off ? ";visibility:hidden" : ""}`; }
   const slide = (up, ms = 900) => { const a = door.leaf.animate([{ transform: up ? "none" : "translateY(-101%)" }, { transform: up ? "translateY(-101%)" : "none" }], { duration: calm ? 1 : ms, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" }); return a.finished; };
   const at = (u, h) => g.pad.at(u, h), tiny = () => g.lane[g.lane.length - 1][2];
 
@@ -170,7 +170,10 @@ export function create({ stage, world, desk }) {
     busy = true; skip = false; run = ++live; const lab = stage.querySelector('[data-place="lab"]'); html.classList.add("flying"); sound("button", 0.8); cam = home();
     if (!LOCAL) fetch(DB + "/" + PLOT + ".json", { method: "PATCH", body: JSON.stringify({ launches: { ".sv": { increment: 1 } } }) }).catch(() => {});
     try {
+      if (g.pad.off) { await wait(600); return; }
       if (calm) { pad.box.animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 1 }], 2400); await wait(2400); return; }
+      /* without the Lab or its lane there is nobody to walk out, so the ship flies alone */
+      if (g.places.lab.off || g.off.has("lane")) { sound("siren", 0.4, true); if (g.mode === "tall") { scrollTo({ top: g.pad.y - g.pad.h - 120 * g.s, behavior: "smooth" }); await wait(700); cam = home(); } await wait(1600); hush("siren", 1600); await flight(); if (!dead()) await back(1500); return; }
       await nap(350); lab.classList.add("alarm"); sound("siren", 0.4, true); const L = g.door, tall = g.mode === "tall";
       if (tall) { scrollTo({ top: g.places.lab.y - 120, behavior: "smooth" }); await nap(700); cam = home(); }
       fly({ x: L.x + L.w, y: L.y + L.h * 0.4, z: tall ? 1.45 : 1.9 }, 1500); await nap(900); slide(true, 1100); await nap(700);

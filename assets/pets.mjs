@@ -165,7 +165,7 @@ export function create({ stage: world }) {
 
   addEventListener("gz:fish", (e) => {
     const P = byKey.cat;
-    if (e.detail !== "caught" || !g || P.busy) return;
+    if (e.detail !== "caught" || !g || P.busy || g.off.has("cat")) return;
     P.busy = true;
     const [dx, dy] = g.pier.end, top = g.pier.down[0], near = [dx - g.person * 0.55, dy];
     route(P, [[P.x, top[1]], top, near], () => {
@@ -187,7 +187,7 @@ export function create({ stage: world }) {
         p.busy = false;
         p.zone = zones[p.key];
         p.home = [(p.zone.x0 + p.zone.x1) / 2 + (p.key === "kropka" ? p.zone.x1 - p.zone.x0 : 0) * 0.3, p.zone.y1];
-        p.el.style.transitionDuration = "0s"; fit(p);
+        p.el.style.transitionDuration = "0s"; p.el.style.visibility = g.off.has(p.key) ? "hidden" : ""; fit(p);
         [p.x, p.y] = night ? p.home : spot(p.zone);
         place(p);
         pose(p, "idle");

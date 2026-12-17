@@ -1,6 +1,7 @@
 /* Gzowo Labs map: where everything stands. Written by the map editor, read by scene.mjs.
    wide: x is a part of the plot's width, y a part of its height. tall: both in units of a phone 390 wide.
-   k size, rot tilt in degrees, turn slant in degrees, flip mirrored, z moved in front of (+) or behind (-) its neighbours. */
+   k size, rot tilt in degrees, turn slant in degrees, flip mirrored, z moved in front of (+) or behind (-) its neighbours,
+   off names of things taken off the map. */
 
 export const MAP = {
   wide: {

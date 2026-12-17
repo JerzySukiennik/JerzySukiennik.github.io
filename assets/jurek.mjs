@@ -18,7 +18,7 @@ export function create({ stage, world }) {
   const boats = [0, 1, 2].map((n) => { const b = document.createElement("button"); b.type = "button"; b.className = "spot sm kayak"; if (n) b.setAttribute("aria-label", (n === 1 ? "Teal" : "White") + " kayak, send Jurek out on the river"); b.innerHTML = `<img class="spr" src="/assets/map/kayak${n + 1}.webp" alt="" draggable="false">${n ? "" : '<span class="lb"><b>Kayaks</b> <em>paddle the Narew</em></span>'}`; b.addEventListener("click", () => kayak(n)); stage.append(b); return b; });
   const rims = boats.map((b, n) => { const r = document.createElement("span"); r.innerHTML = `<img src="/assets/map/kayak${n + 1}.webp" alt="">`; r.className = "rim"; r.hidden = true; stage.append(r); return r; }), SEAT = [0.458, 0.49, 0.51], BOW = [1, 1, -1], FRONT = ["", "", "polygon(0 35%,26% 56%,57% 67%,65% 70%,68% 40%,100% 30%,100% 110%,0 110%)"];
   let oar = null;
-  const ready = sheet("jurek").then((S) => { sp = new Sprite(S, stage, "jurek"); oar = new Sprite(S, stage, "jurek"); oar.el.hidden = true; if (g) place(); sp.play("idle", 5); alive = true; wake(); });
+  const ready = sheet("jurek").then((S) => { sp = new Sprite(S, stage, "jurek"); oar = new Sprite(S, stage, "jurek"); oar.el.hidden = true; sp.el.hidden = !on; if (g) place(); sp.play("idle", 5); alive = true; wake(); });
 
   function say(list, ms = 2400) { bub.textContent = pick(list); bub.classList.remove("on"); bw = bub.offsetWidth; bh = bub.offsetHeight; bub.classList.add("on"); bubT = performance.now() + ms; follow(); }
   function follow() { if (!sp || !bub.classList.contains("on")) return; const w = bw, x = clamp(sp.x - 22, 6, g.W - w - 6); bub.style.transform = `translate(${x.toFixed(0)}px,${(sp.y - g.person * 1.4 - bh - 10).toFixed(0)}px)`; bub.style.setProperty("--tail", clamp(sp.x - x, 14, w - 20) + "px"); }
@@ -38,6 +38,7 @@ export function create({ stage, world }) {
 
   function kayak(n) {
     if (!sp || !g) return;
+    if (!on) show(true);
     if (job) { say(LINES.busy, 1600); return; }
     const el = boats[n], rim = rims[n], [hx, hy] = g.kayaks[n], far = hx > g.V / 2 ? g.V * 0.12 : g.V * 0.88, w = el.offsetWidth, sit = hy - 12 * g.s, left = hx < g.places.dock.cx, side = left ? g.pier.near : g.pier.end, RUN = g.speed * (g.mode === "tall" ? 3.6 : 2);
     const Z = Math.round(g.river[1]) + 2; let x = hx, t = 0, dir = 1;
@@ -79,7 +80,7 @@ export function create({ stage, world }) {
   function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
   function place() {
     if (fishing) { fishing.res(false); fishing = null; } job = null; state = "idle"; until = performance.now() + 800;
-    boats.forEach((b, n) => { const K = SPRITES["kayak" + (n + 1)], h = K.t * g.s, w = (h * K.w) / K.h, [x, y] = g.kayaks[n]; b.style.cssText = `left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h}px;z-index:${Math.round(y)}`; rims[n].style.cssText = b.style.cssText; rims[n].firstChild.style.clipPath = FRONT[n]; rims[n].style.zIndex = Math.round(y) + 2; rims[n].hidden = true; b.classList.remove("out"); });
+    boats.forEach((b, n) => { const K = SPRITES["kayak" + (n + 1)], h = K.t * g.s, w = (h * K.w) / K.h, [x, y] = g.kayaks[n]; b.style.cssText = `left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h}px;z-index:${Math.round(y)}${g.off.has("kayak" + n) ? ";visibility:hidden" : ""}`; rims[n].style.cssText = b.style.cssText; rims[n].firstChild.style.clipPath = FRONT[n]; rims[n].style.zIndex = Math.round(y) + 2; rims[n].hidden = true; b.classList.remove("out"); });
     if (!sp) return;
     sp.el.style.clipPath = ""; sp.scale(g.person / 64); oar.scale(g.person / 64); oar.el.hidden = true; s = g.stations[0].s + 40; const [x, y] = on_(s); sp.play("idle", 5); sp.at(x, y); wake();
   }
@@ -90,9 +91,12 @@ export function create({ stage, world }) {
   heard("gz:open", "", (e) => (Math.random() < 0.6 ? (String(e.detail).startsWith("p-") ? "project" : e.detail) : "")); heard("gz:painted", "painted"); heard("gz:crew", "crew"); heard("gz:liftoff", "launch"); heard("gz:landed", "landed"); heard("gz:bite", "bite"); heard("gz:fish", "", (e) => e.detail);
   addEventListener("gz:wall", (e) => { paused = e.detail; if (!paused) wake(); });
   window.gzWho = () => (sp && on ? { x: sp.x, y: sp.y, busy: !!job || state === "walk", trip: !!job } : null);
+  /* taken off the map he still comes when someone wants to fish or paddle */
+  let away = false;
+  function show(v) { on = v; if (sp) sp.el.hidden = !v; bub.classList.remove("on"); if (v) wake(); }
   return {
     ready, walkToDock, cast, tip, leaveDock() { if (fishing) fishing.leave = true; }, where: () => (sp ? [sp.x, sp.y, !!job, state] : null),
-    set(v) { on = v; if (sp) sp.el.hidden = !v; bub.classList.remove("on"); if (v) wake(); },
-    layout(geo) { g = geo; place(); },
+    set: show,
+    layout(geo) { g = geo; if (g.off.has("jurek") !== away) { away = !away; show(!away); } place(); },
   };
 }

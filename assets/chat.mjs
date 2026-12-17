@@ -17,7 +17,7 @@ export function create({ stage, desk }) {
   function run() { clearTimeout(loop); if (!sp || calm || document.hidden || !seen || document.documentElement.classList.contains("painting")) return; const n = performance.now(); sp.step(Math.min(0.2, (n - t) / 1000)); t = n; if (hi && sp.anim === "hi" && sp.t >= sp.a.n * hi) { hi = 0; sp.play("idle", 9); } loop = setTimeout(run, 70); }
   new IntersectionObserver((l) => { seen = l[0].isIntersecting; run(); }).observe(btn);
   document.addEventListener("visibilitychange", run); addEventListener("gz:wall", () => setTimeout(run));
-  function place() { const a = sp.S.a.idle, k = (g.person / 64) * 1.02 * g.robot.k; sp.scale(k); const w = a.w * k, h = a.h * k; btn.style.cssText = `left:${g.robot.x - w / 2}px;top:${g.robot.y - h + 4 * k}px;width:${w}px;height:${h}px;z-index:${Math.round(g.robot.zi)}`; sp.el.style.transform = ""; }
+  function place() { const a = sp.S.a.idle, k = (g.person / 64) * 1.02 * g.robot.k; sp.scale(k); const w = a.w * k, h = a.h * k; btn.style.cssText = `left:${g.robot.x - w / 2}px;top:${g.robot.y - h + 4 * k}px;width:${w}px;height:${h}px;z-index:${Math.round(g.robot.zi)}${g.robot.off ? ";visibility:hidden" : ""}`; sp.el.style.transform = ""; }
 
   function link(p, text) {
     const re = /\[([^\]]+)\]\((https:\/\/gzowo\.fun[^)\s]*|\/[^)\s]*)\)|(https:\/\/gzowo\.fun\/[^\s)]*)/g; let last = 0, m;
