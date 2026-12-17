@@ -44,14 +44,14 @@
 
   function when(t) {
     var d = new Date(t);
-    return isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    return isNaN(d.getTime()) ? "" : "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
   }
 
   function render() {
     reviews.sort(function (a, b) { return b.t - a.t; });
 
     if (!reviews.length) {
-      scoreEl.textContent = "No reviews yet. Be the first !!!";
+      scoreEl.textContent = "No reviews yet. Yours can be the first.";
       listEl.innerHTML = "";
       return;
     }
@@ -60,7 +60,7 @@
     var avg = Math.round((total / reviews.length) * 10) / 10;
     scoreEl.innerHTML =
       '<b>' + avg.toFixed(1) + '</b> ' + stars(Math.round(avg)) +
-      '<br>from ' + reviews.length + ' web surfer' + (reviews.length === 1 ? "" : "s") + ' ~*~';
+      '<br>from ' + reviews.length + ' visitor' + (reviews.length === 1 ? "" : "s");
 
     listEl.innerHTML = "";
     reviews.forEach(function (r) {
@@ -74,7 +74,7 @@
       body.textContent = r.m;               // textContent: nobody gets to inject markup
       var sign = document.createElement("p");
       sign.className = "rev-sign";
-      sign.textContent = "~ " + (r.n || "Anonymous Web Surfer") + ", " + when(r.t);
+      sign.textContent = (r.n || "A visitor") + ", " + when(r.t);
       item.appendChild(head);
       item.appendChild(body);
       item.appendChild(sign);
@@ -117,12 +117,12 @@
     var message = form.elements.m.value.trim();
     var name = form.elements.n.value.trim().slice(0, 30);
 
-    if (!picked) return say("Pick some stars first !!!", true);
-    if (!message) return say("Say something, anything !!!", true);
+    if (!picked) return say("Pick your stars first.", true);
+    if (!message) return say("Write a few words first.", true);
 
     var last = 0;
     try { last = parseInt(localStorage.getItem("gl-rev-last") || "0", 10); } catch (err) {}
-    if (Date.now() - last < COOLDOWN) return say("Slow down !!! One review a minute.", true);
+    if (Date.now() - last < COOLDOWN) return say("One review a minute. Try again soon.", true);
 
     var btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
@@ -143,9 +143,9 @@
         form.reset();
         picked = 0;
         paintStars(0);
-        say("THANK YOU FOR SIGNING !!! ~*~*~");
+        say("Posted. Thank you.");
       })
-      .catch(function () { say("It did not go through. Try again !!!", true); })
+      .catch(function () { say("That did not go through. Try again.", true); })
       .then(function () { btn.disabled = false; });
   });
 

@@ -13,40 +13,22 @@
    painters' cursors and their strokes as they spray them. Undo deletes only your own strokes and copies them to the trash first. */
 
 import { icon } from "/assets/views.mjs";
-import { wallArt, WALL_SM, WALL_SKY, WALL_GRASS, WALL_KINDS, setWallKinds, setWallMats, setWallGallery, wallSwatch, TALL } from "/assets/map.mjs";
+import { store } from "/assets/util.mjs";
+import { wallArt, WALL_SM, WALL_SKY, WALL_GRASS, WALL_KINDS, setWallKinds, setWallMats, wallSwatch, TALL } from "/assets/wall.mjs";
 import { picker, cutter, simplify } from "/assets/stencil.mjs";
-import { me as wallet, code as walletCode, api, ensure, toast, cone } from "/assets/bank.mjs";
 
-let DB = "https://raft-e8d47-default-rtdb.firebaseio.com", NS = "";
+const DB = "https://raft-e8d47-default-rtdb.firebaseio.com";
 const LOCAL = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
 const DEV = LOCAL.includes(location.hostname) || location.protocol === "file:";
-let FAR = DEV ? "muralWallDev" : "muralWall", FAR_BIN = DEV ? "muralWallTrashDev" : "muralWallTrash", LIVE = DEV ? "muralLiveDev" : "muralLive";
+const FAR = DEV ? "muralWallDev" : "muralWall", FAR_BIN = DEV ? "muralWallTrashDev" : "muralWallTrash", LIVE = DEV ? "muralLiveDev" : "muralLive";
 const pathOf = (p) => FAR + "/" + p, binOf = (p) => FAR_BIN + "/" + p;
-let MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
-let SPACE = { gallery: true, inside: null, readOnly: false, title: "" };
-const dbUrl = (path) => DB + "/" + path + ".json" + (NS ? "?ns=" + NS : "");
+const MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
 const TOUCH = matchMedia("(pointer: coarse)").matches;
-const WX = 1000, WY = 323, SX = 2, HOST_K = 6;
-let UPH = 877;
+const topAt = () => -UPH;
+const TOP = 0, WX = 1000, WY = 323, SX = 2, UPH = 0;
 const MAX_POINTS = 150, MAX_POSTS = 400, MAX_MINE = 600, TICK = 33, DRIP = 14, SPEED = 1100, LEAD = 110, BACK = 150;
 const RB = 2, TS = 512, MAXZ = 2 ** 30, MINZ = 0.2, ART = 2.5, ARTY = 323 / 129;
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘Z" : "Ctrl+Z";
-let GZONE = { x0: 0, x1: 2000, y0: -877, y1: -40 }, galleryJob = null;
-const inZone = (x, y) => x >= GZONE.x0 && x < GZONE.x1 && y >= GZONE.y0 && y < GZONE.y1;
-export function wallSpace(o) {
-  if (o.db) DB = o.db;
-  if (o.top) UPH = o.top;
-  NS = o.ns || "";
-  FAR = o.far; FAR_BIN = o.bin; LIVE = o.live;
-  MINE_KEY = "gl-mural-mine-" + (o.mine || o.far);
-  SPACE = { gallery: !!o.gallery, inside: o.inside || null, readOnly: !!o.readOnly, title: o.title || "" };
-  if (!SPACE.gallery) GZONE = { x0: 0, x1: 0, y0: 0, y1: 0 };
-}
-function loadGallery() {
-  if (!SPACE.gallery) return Promise.resolve(null);
-  if (!galleryJob) galleryJob = api("/wall/gallery").then((j) => { if (j && j.zone) GZONE = j.zone; setWallGallery(j); return j; }).catch(() => { galleryJob = null; return null; });
-  return galleryJob;
-}
 const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
 const SIZES = [3, 6, 12, 22, 40, 90, 200, 450];
 const RUBS = [6, 12, 22, 40, 70, 150, 330, 700];
@@ -92,8 +74,7 @@ const kindName = (id) => (WALL_KINDS.find((k) => k[0] === id) || WALL_KINDS[0])[
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const B = rgbOf(b); return "#" + rgbOf(a).map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
-let DPR_OV = 0;
-const DPR = () => DPR_OV || Math.min(2, devicePixelRatio || 1);
+const DPR = () => Math.min(2, devicePixelRatio || 1);
 
 function hash(s) {
   let h = 2166136261;
@@ -866,8 +847,8 @@ const dateOf = (id) => {
 };
 
 function frame(w, h) {
-  const T = WY + UPH, k = Math.min((h * 0.8) / T, w / 460), a = (WX * k) / 400;
-  return { k, top: Math.round(((h - T * k) * 0.45) / a) * a, left: LEAD * k };
+  const k = Math.max(Math.min((h * 0.66) / WY, (w * 0.92) / WX), (h * 0.42) / WY);
+  return { k, top: h * 0.83 - WY * k, left: Math.max(14, Math.min(LEAD * k * 0.5, (w - WX * k) / 2)) };
 }
 
 export const wallIcon = (k, n = 16) => `<svg viewBox="0 0 16 16" width="${n}" height="${n}" shape-rendering="crispEdges" aria-hidden="true">${ICONS[k] || ""}</svg>`;
@@ -899,34 +880,33 @@ const ICONS = {
 const TOOLS = [["spray", "Spray can"], ["chalk", "Chalk"], ["neon", "Neon"], ["bands", "Rainbow spray"], ["roller", "Paint roller, wide flat paint from a bucket"], ["eraser", "Eraser, it rubs out any paint"], ["wipe", "Roller eraser, wipes paint off in a wide flat band"], ["tape", "Masking tape"], ["stencil", "Stencils, ready made or cut your own"]];
 
 export function createMural(el, opts) {
-  loadGallery();
-  const home = el && el.querySelector("canvas"), headless = !!(opts && opts.headless);
+  const home = el && el.querySelector("canvas");
+  const snap = opts.snap;
   let spill = 1;
-  const panels = new Map(), tiles = new Map(), lod = new Map(), keys = { a: 0, d: 0, w: 0, s: 0, q: 0, e: 0 }, touches = new Map();
+  if (snap) { setWallKinds(snap.kinds || {}); setWallMats(Object.values(snap.mats || {})); }
+  const pics = new Map(), panels = new Map(), tiles = new Map(), lod = new Map(), keys = { a: 0, d: 0, w: 0, s: 0, q: 0, e: 0 }, touches = new Map();
   const mine = {}, minePanel = {}, order = [], redo = [], layers = [];
   let color = "#ff0000", hex = "#ff0000", tool = "spray", brush = "spray", size = 2, rainbow = false, posted = 0, lastT = 0, lastR = [], offlineSaid = false;
   let live = null, client = null, lastSample = 0, tick = 0, gesture = null, active = false, chrome = null, view = null, layer = null;
-  let pumpRaf = 0, lodRaf = 0, flashTimer = 0, made = 0, said = "", walkRaf = 0, walkT = 0, stream = null;
+  let followT = 0, pumpRaf = 0, lodRaf = 0, flashTimer = 0, made = 0, said = "", walkRaf = 0, walkT = 0;
   let W = 1, H = 1, k0 = 1, faceTop = 0, cx = 0, cy = 0, Z = 1, ytop = 0, ybot = 1, level = 0, shown = new Set(), pinch = null;
-  const props = new Map(), alive = { t: new Set(), s: new Set() }, others = new Map(), ghosts = new Map(), ext = new Set();
-  let host = null, inkV = 0, roPan = null;
+  const props = new Map(), alive = { t: new Set(), s: new Set() }, others = new Map(), ghosts = new Map();
   const SID = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9), outbox = { patch: {}, timer: 0, busy: false };
   let tapes = [], sheets = [], tapeDrag = null, sheetDrag = null, rip = null, liftDrag = null, peels = [], lifts = [], peelRaf = 0, hoverK = "", tipped = false;
   let lapse = null, lapseEl = null, pick = null, cut = null, caps = null, tapeL = null, sheetL = null, flapL = null, layRaf = 0, ovRaf = 0, hint = "", cardPat = null;
   let geoV = 0, ovDirty = new Set(), ring = null, ringD = 0, ringOk = false, viewBox = null;
   let ink = null, who = null, inkRaf = 0, liveSrc = null, liveTree = {}, liveTimer = 0, head = "std", canCursor = true;
   let wallKinds = {}, wallMats = {}, kindPick = null, matBox = null, matEl = null, colPop = null, recent = RECENT0.slice(), recentKey = "", sampling = false, cpHsv = [0, 1, 1], cpOld = "#ff0000", sv = null, hu = null, hexIn = null;
-  let tagA = "", tagU = "", tagCode = null, wallKey = "", sellPop = null, selling = null, sellMode = false, lasso = null, lassoDrag = false, selCv = null, selTmp = null, lassoFor = "sell", themeRun = 0;
   function tile(p, cv) {
-    const r = p < 2 ? 1 : 0.5;
-    cv.width = Math.round(WX * r); cv.height = Math.round((WY + UPH) * r);
+    const r = 1;
+    cv.width = Math.round(WX * r); cv.height = Math.round((WY - TOP) * r);
     cv.style.setProperty("--p", p);
     if (!cv.parentNode) el.append(cv);
     const t = { p, r, cv, c: cv.getContext("2d"), job: null, last: "", dirty: false };
     tiles.set(p, t);
     return t;
   }
-  if (!headless) { tile(0, home); tile(1, document.createElement("canvas")); }
+  for (let p = 0; p < 5; p++) tile(p, p ? document.createElement("canvas") : home);
 
   try {
     rainbow = localStorage.getItem("gl-rainbow") === "1";
@@ -944,23 +924,6 @@ export function createMural(el, opts) {
     });
   } catch (e) {}
 
-  async function tags() {
-    const code = String(walletCode() || "");
-    if (tagCode === code && tagA) return;
-    tagCode = code;
-    try {
-      let k = localStorage.getItem("gl-wall-key");
-      if (!k || !/^[a-z0-9]{24}$/.test(k)) { k = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join(""); localStorage.setItem("gl-wall-key", k); }
-      wallKey = k;
-      tagA = (await sha("gzowo-wall-a:" + k)).slice(0, 12);
-    } catch (e) {}
-    try {
-      const w = code.toLowerCase().split(/[^a-z]+/).filter(Boolean);
-      tagU = w.length === 12 ? (await sha("gzowo-wall-u:" + (await sha("gzowo-bank:" + w.join(" "))).slice(0, 24))).slice(0, 12) : "";
-    } catch (e) { tagU = ""; }
-  }
-  tags();
-  addEventListener("gz:wallet", () => tags());
 
   const saveMine = () => { try { localStorage.setItem(MINE_KEY, JSON.stringify(order.slice(-MAX_MINE).map((id) => [id, mine[id], minePanel[id]]))); } catch (e) {} };
   const remember = (id, g, p) => { if (!(id in mine)) order.push(id); mine[id] = g; minePanel[id] = p; saveMine(); };
@@ -1003,14 +966,28 @@ export function createMural(el, opts) {
     return list.sort(older);
   }
 
-  const mapView = (t) => ({ x0: t.p * WX, y0: -UPH, r: t.r });
-  const nearMap = (op, f) => tiles.forEach((t) => { if (hits(op, t.p * WX, -UPH, (t.p + 1) * WX, WY)) f(t); });
+  /* Until a section's whole history is loaded, its finished picture goes down first and only strokes newer than it are painted on top. */
+  function layersOf(v, x1, y1, c) {
+    const a = Math.max(0, Math.floor(v.x0 / WX)), b = Math.max(a, Math.ceil(x1 / WX) - 1), list = opsIn(v.x0, v.y0, x1, y1);
+    let whole = true;
+    for (let p = Math.max(0, a - 1); p <= b + 1; p++) if (snap && snap.panels[p]) whole = false;
+    if (whole) return list;
+    for (let p = a; p <= b; p++) {
+      const q = pics.get(p);
+      if (q && q.im) { c.imageSmoothingEnabled = true; c.drawImage(q.im, (p * WX - v.x0) * v.r, (q.y0 - v.y0) * v.r, WX * v.r, q.h * v.r); }
+    }
+    return list.filter((o) => o.id > snap.last);
+  }
+
+  const mapView = (t) => ({ x0: t.p * WX, y0: TOP, r: t.r });
+  const nearMap = (op, f) => tiles.forEach((t) => { if (hits(op, t.p * WX, TOP, (t.p + 1) * WX, WY)) f(t); });
 
   function redraw(t) {
     if (t.job) { t.dirty = true; return; }
     const back = document.createElement("canvas");
     back.width = t.cv.width; back.height = t.cv.height;
-    t.job = { list: opsIn(t.p * WX, -UPH, (t.p + 1) * WX, WY), i: 0, back, c: back.getContext("2d") };
+    const c = back.getContext("2d");
+    t.job = { list: layersOf(mapView(t), (t.p + 1) * WX, WY, c), i: 0, back, c };
     t.dirty = false;
     if (!pumpRaf) pumpRaf = requestAnimationFrame(pump);
   }
@@ -1029,6 +1006,7 @@ export function createMural(el, opts) {
       t.c.drawImage(j.back, 0, 0);
       reset(t.c);
       t.last = j.list.length ? j.list[j.list.length - 1].id : "";
+      if (!t.shown && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; if ([...tiles.values()].every((q) => q.shown)) { const im = el.parentNode.querySelector("img.spr"); if (im) im.src = "/assets/wall/bare.webp"; el.style.opacity = 1; } }
       if (t.dirty) redraw(t);
     }
     pumpRaf = busy || [...tiles.values()].some((t) => t.job) ? requestAnimationFrame(pump) : 0;
@@ -1073,23 +1051,11 @@ export function createMural(el, opts) {
     }
   }
 
-  function covered(t) {
-    const mx = (t.v.x0 + t.x1) / 2, my = (t.v.y0 + t.y1) / 2;
-    for (let L = t.L - 1; L >= t.L - 4; L--) { const S = span(L), o = lod.get(L + ":" + Math.floor(mx / S) + ":" + Math.floor(my / S)); if (o && o.ready) return true; }
-    return false;
-  }
   function render(t) {
     if (t.job) { t.dirty = true; return; }
-    const list = opsIn(t.v.x0, t.v.y0, t.x1, t.y1);
-    if (!t.ready && !covered(t)) {
-      t.c.setTransform(1, 0, 0, 1, 0, 0);
-      t.c.clearRect(0, 0, TS, TS);
-      t.job = { list, i: 0, back: null, c: t.c, front: true };
-    } else {
-      const back = document.createElement("canvas");
-      back.width = back.height = TS;
-      t.job = { list, i: 0, back, c: back.getContext("2d") };
-    }
+    const back = document.createElement("canvas");
+    back.width = back.height = TS;
+    t.job = { list: layersOf(t.v, t.x1, t.y1, back.getContext("2d")), i: 0, back, c: back.getContext("2d") };
     t.dirty = false;
     lodLoop();
   }
@@ -1106,17 +1072,9 @@ export function createMural(el, opts) {
   function lodLoop() { if (!lodRaf) lodRaf = requestAnimationFrame(lodPump); }
   function lodPump() {
     lodRaf = 0;
-    const t0 = performance.now(), queue = [...lod.values()].filter((t) => t.job && shown.has(t)), front = queue.filter((t) => t.job.front);
+    const t0 = performance.now();
     let done = false;
-    for (let i = front.length - 1; i >= 0; i--) if (!front[i].job.list.length) { finish(front[i]); front.splice(i, 1); done = true; }
-    while (front.length && performance.now() - t0 < 8) {
-      let best = null;
-      for (const t of front) if (!best || t.job.list[t.job.i].id < best.job.list[best.job.i].id) best = t;
-      const j = best.job;
-      paintOp(j.list[j.i++], j.c, best.v);
-      if (j.i >= j.list.length) { front.splice(front.indexOf(best), 1); finish(best); done = true; }
-    }
-    for (const t of queue.filter((q) => q.job && !q.job.front).sort((a, b) => b.L - a.L)) {
+    for (const t of [...lod.values()].filter((q) => q.job && shown.has(q)).sort((a, b) => b.L - a.L)) {
       const j = t.job;
       while (j.i < j.list.length && performance.now() - t0 < 8) paintOp(j.list[j.i++], j.c, t.v);
       if (j.i < j.list.length) break;
@@ -1150,11 +1108,13 @@ export function createMural(el, opts) {
     shown = now;
     now.forEach((t) => {
       const s = (span(t.L) * ppu) / TS;
-      t.el.style.zIndex = t.ready || (t.job && t.job.front) ? 50 + t.L - level : 40;
+      t.el.style.zIndex = t.ready ? 50 + t.L - level : 40;
       t.el.style.transform = `translate3d(${((t.v.x0 - cx) * ppu + W / 2).toFixed(2)}px,${((t.v.y0 - cy) * ppu + H / 2).toFixed(2)}px,0) scale(${s.toFixed(6)})`;
       if (t.el.parentNode !== layer) layer.append(t.el);
     });
     where();
+    clearTimeout(followT);
+    followT = setTimeout(follow, 60);
     if (layers.length) { drawOverlays(); freshen(); }
     if (others.size) placeMates();
     if (others.size || ghosts.size) inkSoon();
@@ -1631,7 +1591,7 @@ export function createMural(el, opts) {
   const handleAt = (sh, v) => px(sheetAt(sh, 1 + SHEET_M, 1 + SHEET_M), v);
   const flipAt = (sh, v) => px(sheetAt(sh, 1 + SHEET_M, -SHEET_M), v);
   const canvasPt = (e) => { const r = view.getBoundingClientRect(), d = DPR(); return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; };
-  const reachPx = () => (host ? 34 : TOUCH ? 24 : 12) * DPR();
+  const reachPx = () => (TOUCH ? 24 : 12) * DPR();
   const onHandle = (sh, P, v) => { if (!stuckAt(sh, 1 + SHEET_M, 1 + SHEET_M)) return false; const [hx, hy] = handleAt(sh, v); return Math.hypot(P[0] - hx, P[1] - hy) <= reachPx(); };
   const onLayer = (sh, P, v) => { if (!sh.layers || sh.layers.length < 2 || sh.flip || !stuckAt(sh, 1 + SHEET_M, -SHEET_M)) return false; const [bx, by] = flipAt(sh, v); return Math.hypot(P[0] - bx, P[1] - by) <= reachPx() * 1.15; };
   function onFold(sh, P, v) {
@@ -1680,8 +1640,7 @@ export function createMural(el, opts) {
       if (onHandle(sh, P, v)) { startDrag(e, sh, true, w); return; }
     }
     for (let i = sheets.length - 1; i >= 0; i--) if (sheets[i].stuck && inside(sheets[i].stuck.poly, w)) { startDrag(e, sheets[i], false, w); return; }
-    closeSell();
-    if (pick) pick.open(); else if (host && host.pick) host.pick();
+    if (pick) pick.open();
   }
   function startDrag(e, sh, turn, at) {
     try { view.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1772,7 +1731,7 @@ export function createMural(el, opts) {
   }
 
   function ripAt(e) {
-    const [x, y] = wallPoint(e.clientX, e.clientY), ppu = k0 * Z, reach = (host ? 26 : 10) / ppu;
+    const [x, y] = wallPoint(e.clientX, e.clientY), ppu = k0 * Z, reach = 10 / ppu;
     for (let i = tapes.length - 1; i >= 0; i--) {
       const t = tapes[i];
       if (t.g) {
@@ -1840,7 +1799,7 @@ export function createMural(el, opts) {
     if (tapes.filter(inView).length >= MAX_TAPES) { flash("THAT IS A LOT OF TAPE HERE, PEEL SOME OFF FIRST"); return; }
     try { view.setPointerCapture(e.pointerId); } catch (err) {}
     const a = wallPoint(e.clientX, e.clientY);
-    tapeDrag = { id: e.pointerId, a, b: a, w: (sizeOf(TAPES) / (k0 * Z)) * (host ? 2.2 : 1), teeth: Array.from({ length: 8 }, () => Math.round(Math.random() * 9) / 9) };
+    tapeDrag = { id: e.pointerId, a, b: a, w: (sizeOf(TAPES) / (k0 * Z)), teeth: Array.from({ length: 8 }, () => Math.round(Math.random() * 9) / 9) };
     drawOverlays();
   }
   function layTape() {
@@ -1860,10 +1819,9 @@ export function createMural(el, opts) {
 
   function maskNow(p, z, reach = 0) {
     const e = Math.max(60, reach), near = (q) => q.bb[2] >= p * WX - e && q.bb[0] <= (p + 1) * WX + e;
-    const ts = tapes.filter(near), ss = sheets.filter(near), gz = GZONE.x1 >= p * WX - e && GZONE.x0 <= (p + 1) * WX + e;
-    if (!ts.length && !ss.length && !gz) return null;
+    const ts = tapes.filter(near), ss = sheets.filter(near);
+    if (!ts.length && !ss.length) return null;
     const s = 2 ** z, b = p * WX, q = (poly) => poly.map((n, i) => Math.round((i % 2 ? n : n - b) * s) / s), tp = [], ids = [], sh = [];
-    if (gz) { tp.push(q([GZONE.x0, GZONE.y0, GZONE.x1, GZONE.y0, GZONE.x1, GZONE.y1, GZONE.x0, GZONE.y1])); ids.push(""); }
     ts.forEach((t) => { if (t.stuck) { tp.push(q(t.stuck)); ids.push(t.id); } });
     ts.forEach((t) => { if (t.flap) { tp.push(q(t.flap)); ids.push(t.tag); } });
     ss.forEach((h) => { if (h.stuck) sh.push({ sheet: q(h.stuck.poly), holes: h.stuck.holes.map(q), key: h.id + ":" + h.v }); });
@@ -1922,7 +1880,7 @@ export function createMural(el, opts) {
     return null;
   }
 
-  const liveUrl = (path) => dbUrl(LIVE + "/" + path);
+  const liveUrl = (path) => DB + "/" + LIVE + "/" + path + ".json";
   function save(path, data, method = "PUT", keep = false) {
     return fetch(liveUrl(path), { method, body: data === null ? undefined : JSON.stringify(data), keepalive: keep }).then((r) => { if (!r.ok) throw r.status; }).catch(() => {});
   }
@@ -1980,9 +1938,9 @@ export function createMural(el, opts) {
     if (value === null || value === undefined) delete o[k]; else o[k] = value;
   }
   function openLive() {
-    if (SPACE.readOnly || liveSrc || !(active || host) || document.hidden || typeof EventSource === "undefined") return;
+    if (liveSrc || !active || document.hidden || typeof EventSource === "undefined") return;
     liveTree = {};
-    const src = (liveSrc = new EventSource(dbUrl(LIVE)));
+    const src = (liveSrc = new EventSource(DB + "/" + LIVE + ".json"));
     src.addEventListener("put", (e) => { const m = message(e); if (m && typeof m.path === "string") liveEvent(m.path, m.data, false); });
     src.addEventListener("patch", (e) => { const m = message(e); if (m && typeof m.path === "string" && m.data && typeof m.data === "object") liveEvent(m.path, m.data, true); });
     src.onerror = () => {};
@@ -2049,7 +2007,7 @@ export function createMural(el, opts) {
     if (!on) return;
     q.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
     if (q.shownC !== q.c) { q.shownC = q.c; q.el.firstChild.style.background = mateBg(q.c); }
-    const n = q.name || "anon";
+    const n = q.name || "guest";
     if (q.shownN !== n) { q.shownN = n; q.el.lastChild.textContent = n; }
   }
   const placeMates = () => others.forEach(placeMate);
@@ -2077,7 +2035,7 @@ export function createMural(el, opts) {
     ghosts.forEach((g) => list.push(g.op));
     list.sort(older).forEach((op) => paintOp(op, c, v));
   }
-  const inkSoon = () => { inkV++; if (!inkRaf && ink) inkRaf = requestAnimationFrame(drawInk); };
+  const inkSoon = () => { if (!inkRaf && ink) inkRaf = requestAnimationFrame(drawInk); };
   function tidy() {
     const now = performance.now(), t = Date.now();
     let dirty = false;
@@ -2087,13 +2045,13 @@ export function createMural(el, opts) {
   }
 
   function pushLive(fields) {
-    if (!(active || host)) return;
+    if (!active) return;
     Object.assign(outbox.patch, fields);
     if (!outbox.timer && !outbox.busy) outbox.timer = setTimeout(flushLive, 120);
   }
   function flushLive() {
     outbox.timer = 0;
-    if (outbox.busy || !(active || host)) return;
+    if (outbox.busy || !active) return;
     inkChunk();
     if (!Object.keys(outbox.patch).length) return;
     const data = { ...outbox.patch, t: SV };
@@ -2101,7 +2059,7 @@ export function createMural(el, opts) {
     outbox.busy = true;
     fetch(liveUrl("who/" + SID), { method: "PATCH", body: JSON.stringify(data) }).catch(() => {}).finally(() => {
       outbox.busy = false;
-      if ((active || host) && (Object.keys(outbox.patch).length || (live && live.ink && live.ink.n < live.d.length))) outbox.timer = setTimeout(flushLive, 120);
+      if (active && (Object.keys(outbox.patch).length || (live && live.ink && live.ink.n < live.d.length))) outbox.timer = setTimeout(flushLive, 120);
     });
   }
   function inkChunk() {
@@ -2131,14 +2089,13 @@ export function createMural(el, opts) {
     pushLive({ s: null });
   }
   function here(e) {
-    if (SPACE.readOnly || !(active || host) || lapse) return;
+    if (!active || lapse) return;
     const [x, y] = wallPoint(e.clientX, e.clientY), p = Math.max(0, Math.floor(x / WX));
     pushLive({ p, x: x - p * WX, y, n: nick(), c: tintKey() });
   }
-  const nick = () => { try { const m = wallet(); return m && typeof m.nick === "string" ? m.nick.slice(0, 16) : ""; } catch (e) { return ""; } };
+  const nick = () => (store("gl-gb-name") || "").trim().slice(0, 16);
   const tintKey = () => (tool === "tape" ? "tape" : tool === "stencil" ? "card" : tool === "eraser" || tool === "wipe" ? "eraser" : tool === "bands" ? "rainbow" : tool === "spray" || tool === "roller" ? color : hex);
   function leaveLive() {
-    if (SPACE.readOnly) return;
     clearTimeout(outbox.timer);
     outbox.timer = 0;
     outbox.patch = {};
@@ -2159,12 +2116,6 @@ export function createMural(el, opts) {
   }
 
   function touchOp(op, painted) {
-    ext.forEach((t) => {
-      if (!hits(op, t.v.x0, t.v.y0, t.x1, t.y1)) return;
-      if (painted && op.drawn && op.drawn.has(t)) { if (op.id > t.last) t.last = op.id; return; }
-      if (op.id > t.last && !t.job) { paintOp(op, t.c, t.v); t.last = op.id; t.dirty = true; return; }
-      t.redraw();
-    });
     nearMap(op, (t) => {
       if (t.job) { t.dirty = true; return; }
       if (op.id > t.last) { if (!painted) paintOp(op, t.c, mapView(t)); t.last = op.id; }
@@ -2195,7 +2146,6 @@ export function createMural(el, opts) {
     const P = panels.get(p), i = P ? P.ops.findIndex((o) => o.id === id) : -1;
     if (i === -1) return null;
     const it = P.ops.splice(i, 1)[0];
-    ext.forEach((t) => { if (hits(it, t.v.x0, t.v.y0, t.x1, t.y1)) t.redraw(); });
     nearMap(it, redraw);
     lod.forEach((t) => {
       if (!hits(it, t.v.x0, t.v.y0, t.x1, t.y1)) return;
@@ -2284,13 +2234,58 @@ export function createMural(el, opts) {
     if (ghosts.size) { P.ops.forEach((o) => ghosts.delete(o.id)); inkSoon(); }
     layers.forEach((L) => { if (layerOn(L)) rerender(L); });
     tiles.forEach((t) => { if (Math.abs(t.p - P.p) <= 1) redraw(t); });
-    ext.forEach((t) => { if (t.x1 >= P.p * WX - 100 && t.v.x0 <= (P.p + 1) * WX + 100) t.redraw(); });
     lod.forEach((t) => { if (t.x1 >= P.p * WX - 100 && t.v.x0 <= (P.p + 1) * WX + 100) { if (shown.has(t)) render(t); else { t.el.remove(); lod.delete(t.key); } } });
     sync();
   }
 
   const message = (e) => { try { return JSON.parse(e.data || "null"); } catch (err) { return null; } };
   const num = (k) => (/^(0|[1-9][0-9]*)$/.test(k) ? +k : -1);
+  const PANEL_JSON = (p, q = "") => `${DB}/${FAR}/${p}.json${q}`;
+  const keyAt = (ms) => { let s = ""; for (let i = 0; i < 8; i++) { s = PUSH.charAt(ms % 64) + s; ms = Math.floor(ms / 64); } return s; };
+  const after = (id) => `?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${id}"`)}`;
+  const feeds = new Map();
+  let extras = false;
+
+  /* Every section has a picture of itself made at build time. It shows at once; the database only adds what is newer. */
+  function picture(p) {
+    if (pics.has(p)) return;
+    const s = snap && snap.panels[p], q = { im: null, y0: s ? s.y0 : 0, h: s ? s.h : 0 };
+    pics.set(p, q);
+    const refresh = () => {
+      tiles.forEach((t) => { if (t.p === p) redraw(t); });
+      lod.forEach((t) => { if (t.x1 > p * WX && t.v.x0 < (p + 1) * WX) { if (shown.has(t)) render(t); else { t.el.remove(); lod.delete(t.key); } } });
+    };
+    if (s) { const im = new Image(); im.src = s.src; im.decode().then(() => { q.im = im; refresh(); }).catch(() => {}); }
+    fetch(PANEL_JSON(p, snap ? after(snap.last + "0") : "")).then((r) => r.json())
+      .then((d) => { if (d && typeof d === "object" && !d.error) loadAll(panel(p), d); q.fresh = true; if (active) follow(); }).catch(() => { pics.delete(p); });
+  }
+
+  /* On the wall the closest sections come first. Strokes from before the drawings were hung again stay in the picture. */
+  function follow() {
+    if (!active) return;
+    const ppu = k0 * Z, a = Math.max(0, Math.floor((cx - W / 2 / ppu) / WX)), b = Math.max(a, Math.floor((cx + W / 2 / ppu) / WX)), mid = cx / WX - 0.5;
+    const near = [];
+    for (let p = Math.max(0, a - 1); p <= b + 1 && near.length < 40; p++) near.push(p);
+    near.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid));
+    near.forEach(picture);
+    const keep = new Set(near.slice(0, 3));
+    feeds.forEach((src, p) => { if (!keep.has(p)) { src.close(); feeds.delete(p); } });
+    if (document.hidden || typeof EventSource === "undefined") return;
+    keep.forEach((p) => {
+      if (feeds.has(p) || !(pics.get(p) || {}).fresh) return;
+      const src = new EventSource(PANEL_JSON(p, after(keyAt(Date.now() - 6e5))));
+      feeds.set(p, src);
+      src.addEventListener("put", (e) => { const m = message(e); if (!m || typeof m.path !== "string") return; if (m.path === "/") Object.keys(m.data || {}).sort().forEach((id) => add(panel(p), id, m.data[id])); else ingest(p + m.path, m.data); });
+      src.addEventListener("patch", (e) => { const m = message(e); if (m && m.data) Object.keys(m.data).forEach((k) => ingest(p + m.path.replace(/\/$/, "") + "/" + k, m.data[k])); });
+      src.onerror = () => {};
+    });
+    if (!extras) {
+      extras = true;
+      fetch(PANEL_JSON("mats")).then((r) => r.json()).then((d) => ingest("mats", Object.fromEntries(Object.entries(d || {}).filter(([, m]) => !snap || m.t > snap.t0)))).catch(() => {});
+    }
+  }
+  function unfollow() { feeds.forEach((s) => s.close()); feeds.clear(); }
+
   function ingest(path, data) {
     const parts = path.split("/").filter(Boolean);
     if (!parts.length) {
@@ -2308,18 +2303,6 @@ export function createMural(el, opts) {
     if (parts.length === 2) { if (data === null) gone(P, parts[1]); else add(P, parts[1], data); }
   }
 
-  function connect() {
-    const q = dbUrl(FAR);
-    if (typeof EventSource === "undefined") { fetch(q).then((r) => r.json()).then((d) => ingest("/", d)).catch(() => {}); return; }
-    const src = (stream = new EventSource(q));
-    src.addEventListener("put", (e) => { const msg = message(e); if (msg && typeof msg.path === "string") ingest(msg.path, msg.data); });
-    src.addEventListener("patch", (e) => {
-      const msg = message(e);
-      if (!msg || typeof msg.path !== "string" || !msg.data) return;
-      Object.keys(msg.data).forEach((k) => ingest(msg.path.replace(/\/$/, "") + "/" + k, msg.data[k]));
-    });
-    src.onerror = () => {};
-  }
 
   function kindsIn(obj, whole) {
     const next = whole ? {} : { ...wallKinds };
@@ -2353,7 +2336,6 @@ export function createMural(el, opts) {
     if (pick) pick.close();
     if (caps) caps.hidden = true;
     if (colPop) colPop.hidden = true;
-    closeSell();
     kindPick.hidden = false;
   }
   function startBox(k) {
@@ -2438,271 +2420,13 @@ export function createMural(el, opts) {
     const id = pushId();
     closeBox();
     matsIn({ [id]: { ...box, t: Date.now() } }, false);
-    fetch(dbUrl(FAR + "/mats/" + id), { method: "PUT", body: JSON.stringify({ ...box, t: SV }) })
+    fetch(DB + "/" + FAR + "/mats/" + id + ".json", { method: "PUT", body: JSON.stringify({ ...box, t: SV }) })
       .then((r) => { if (!r.ok) throw r.status; })
       .catch(() => { matsIn({ [id]: null }, false); flash("COULD NOT CHANGE THE WALL, TRY AGAIN"); });
   }
 
-  const owns = (o) => !o.local && ((!!tagA && o.a === tagA) || (!!tagU && o.u === tagU));
-  function inPoly(poly, x, y) {
-    let c = false;
-    for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
-      const xi = poly[i], yi = poly[i + 1], xj = poly[j], yj = poly[j + 1];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-9) + xi) c = !c;
-    }
-    return c;
-  }
-  function picked(poly) {
-    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-    for (let i = 0; i < poly.length; i += 2) { bx0 = Math.min(bx0, poly[i]); bx1 = Math.max(bx1, poly[i]); by0 = Math.min(by0, poly[i + 1]); by1 = Math.max(by1, poly[i + 1]); }
-    const ops = opsIn(bx0, by0, bx1, by1).filter((o) => {
-      if (!owns(o)) return false;
-      const n = o.d.length / 2, step = Math.max(1, Math.floor(n / 24));
-      let inside = 0, all = 0;
-      for (let i = 0; i < n; i += step) { all++; if (inPoly(poly, o.p * WX + o.d[i * 2], o.d[i * 2 + 1])) inside++; }
-      return inside / all >= 0.6;
-    });
-    if (!ops.some((o) => o.k !== "e")) return null;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    ops.forEach((o) => { x0 = Math.min(x0, o.bb[0]); y0 = Math.min(y0, o.bb[1]); x1 = Math.max(x1, o.bb[2]); y1 = Math.max(y1, o.bb[3]); });
-    return { ops: ops.sort(older), bb: [x0, y0, x1, y1] };
-  }
-  function drawSel() {
-    if (!selCv) return;
-    const w = Math.max(1, Math.round(W * DPR())), h = Math.max(1, Math.round(H * DPR()));
-    if (selCv.width !== w || selCv.height !== h) { selCv.width = w; selCv.height = h; }
-    const c = selCv.getContext("2d");
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    reset(c);
-    c.clearRect(0, 0, w, h);
-    selCv.hidden = !sellMode;
-    if (!sellMode || (!lasso && !(selling && selling.g))) return;
-    const v = viewNow(), d = DPR();
-    c.fillStyle = "rgba(0,0,20,.62)";
-    c.fillRect(0, 0, w, h);
-    if (selling && selling.g) {
-      if (!selTmp) selTmp = document.createElement("canvas");
-      if (selTmp.width !== w || selTmp.height !== h) { selTmp.width = w; selTmp.height = h; }
-      const q = selTmp.getContext("2d");
-      q.clearRect(0, 0, w, h);
-      selling.g.ops.forEach((op) => paintOp(op, q, v));
-      reset(q);
-      c.save();
-      c.shadowColor = "#fff"; c.shadowBlur = 7 * d;
-      c.drawImage(selTmp, 0, 0);
-      c.shadowColor = "#fff"; c.shadowBlur = 2 * d;
-      c.drawImage(selTmp, 0, 0);
-      c.restore();
-    }
-    if (lasso && lasso.length >= 4) {
-      c.beginPath();
-      for (let i = 0; i < lasso.length; i += 2) { const x = (lasso[i] - v.x0) * v.r, y = (lasso[i + 1] - v.y0) * v.r; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
-      if (!lassoDrag) c.closePath();
-      c.lineWidth = 3 * DPR(); c.strokeStyle = "#000"; c.setLineDash([]); c.stroke();
-      c.lineWidth = 1.5 * DPR(); c.strokeStyle = "#fff"; c.setLineDash([6 * DPR(), 4 * DPR()]); c.stroke();
-      c.setLineDash([]);
-    }
-  }
-  function snap(g) {
-    const x0 = g.bb[0] - 8, y0 = Math.max(-UPH - 12 * ARTY, g.bb[1] - 8), x1 = g.bb[2] + 8, y1 = Math.max(y0 + 10, Math.min(WY + 30, g.bb[3] + 8));
-    const s = Math.min(2, TS / Math.max(x1 - x0, y1 - y0)), v = { x0, y0, r: s };
-    const cv = document.createElement("canvas"), pc = document.createElement("canvas");
-    cv.width = pc.width = Math.max(16, Math.ceil((x1 - x0) * s));
-    cv.height = pc.height = Math.max(16, Math.ceil((y1 - y0) * s));
-    const c = cv.getContext("2d"), q = pc.getContext("2d");
-    backdrop(c, v, x1, y1);
-    g.ops.forEach((op) => paintOp(op, q, v));
-    reset(q);
-    c.drawImage(pc, 0, 0);
-    g.fly = pc; g.flyRect = [x0, y0, x0 + pc.width / s, y0 + pc.height / s];
-    return cv.toDataURL("image/jpeg", 0.86);
-  }
 
   const n3 = (n) => (Math.round(n * 1000) / 1000).toLocaleString("en-US", { maximumFractionDigits: 3 });
-  function sellText(html, msg) {
-    const b = sellPop.querySelector("[data-sell-b]");
-    b.innerHTML = html;
-    if (msg !== undefined) b.querySelector("[data-sell-msg]").textContent = msg;
-    return b;
-  }
-  function popTitle(t) { const h = sellPop.querySelector(".tb-t"); h.textContent = t; sellPop.setAttribute("aria-label", t); }
-  const when = (ms) => { const d = Math.max(0, ms - Date.now()), h = Math.round(d / 3600000); return h >= 36 ? `${Math.round(h / 24)} days` : h >= 2 ? `${h} hours` : "less than two hours"; };
-  const escT = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-  async function openTheme() {
-    if (sellMode) closeSell();
-    if (pick) pick.close();
-    if (caps) caps.hidden = true;
-    if (kindPick) kindPick.hidden = true;
-    if (colPop) colPop.hidden = true;
-    closeBox();
-    lassoFor = "theme";
-    galleryJob = null;
-    loadGallery();
-    popTitle("Theme of the week");
-    sellPop.hidden = false;
-    const run = ++themeRun;
-    sellText(`<p data-sell-msg></p>`, "Asking Haiku for this week's theme...");
-    try {
-      const j = await api("/wall/theme");
-      if (run !== themeRun || sellPop.hidden) return;
-      const top = j.top.length ? `<ol class="pt-theme-top">${j.top.map((r) => `<li${r.me ? ' class="me"' : ""}><b>${r.score}/10</b> ${escT(r.nick)}</li>`).join("")}</ol>` : `<p class="pt-sell-n">Nobody entered yet. Be the first!</p>`;
-      const mine = j.mine && j.mine.entered ? `<p class="pt-sell-n">You entered ${j.mine.entered} of ${j.tries}, your best is ${j.mine.best}/10${j.mine.rank ? `, place ${j.mine.rank}` : ""}.</p>` : `<p class="pt-sell-n">You can enter up to ${j.tries} drawings this week.</p>`;
-      sellText(`<p class="pt-theme-t">${escT(j.title)}</p><p data-sell-msg></p><p class="pt-sell-n">Ends in ${when(j.ends)}. The top three move into the gold frames of the Wall Gallery at the top of the wall's start right away, and whoever is still there on Monday wins ${j.prizes.join(", ")} szyszki.</p>${top}${mine}
-<p class="bk-row"><button class="btn go" type="button" data-theme-enter${j.mine && j.mine.entered >= j.tries ? " disabled" : ""}>Enter a drawing</button><button class="btn" type="button" data-theme-gal>See the gallery</button><button class="btn" type="button" data-sell-x>Close</button></p>`, j.about);
-    } catch (e) {
-      if (run === themeRun) sellText(`<p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-x>OK</button></p>`, e.message);
-    }
-  }
-  function fly(g, to) {
-    if (!view || !g || !g.fly || !g.flyRect || !to) return;
-    const from = g.flyRect, ux0 = Math.min(from[0], to[0]), ux1 = Math.max(from[2], to[2]), uy0 = Math.min(from[1], to[1]), uy1 = Math.max(from[3], to[3]);
-    sellPop.classList.add("right");
-    const vr = view.getBoundingClientRect(), pr = sellPop.hidden ? null : sellPop.getBoundingClientRect(), R = pr ? Math.max(0, vr.right - pr.left + 12) : 0, UW = Math.max(120, W - R);
-    Z = clamp(Math.min(UW / ((ux1 - ux0) * 1.3), H / ((uy1 - uy0) * 1.3)) / k0, MINZ, MAXZ);
-    cx = (ux0 + ux1) / 2 + R / 2 / (k0 * Z); cy = (uy0 + uy1) / 2;
-    clampView(); present(); cursor();
-    const ppu = k0 * Z, sx = (x) => W / 2 + (x - cx) * ppu, sy = (y) => H / 2 + (y - cy) * ppu;
-    const a = [sx(from[0]), sy(from[1]), Math.max(1, (from[2] - from[0]) * ppu), Math.max(1, (from[3] - from[1]) * ppu)];
-    const b = [sx(to[0]), sy(to[1]), Math.max(1, (to[2] - to[0]) * ppu), Math.max(1, (to[3] - to[1]) * ppu)];
-    const el = g.fly;
-    el.className = "wv-fly";
-    el.style.cssText = `left:${a[0].toFixed(1)}px;top:${a[1].toFixed(1)}px;width:${a[2].toFixed(1)}px;height:${a[3].toFixed(1)}px`;
-    view.append(el);
-    const end = `translate(${(b[0] - a[0]).toFixed(1)}px,${(b[1] - a[1]).toFixed(1)}px) scale(${(b[2] / a[2]).toFixed(4)},${(b[3] / a[3]).toFixed(4)})`;
-    const lift = `translate(${((b[0] - a[0]) * 0.18).toFixed(1)}px,${((b[1] - a[1]) * 0.18 - 24).toFixed(1)}px) scale(${(1 + (b[2] / a[2] - 1) * 0.1).toFixed(4)})`;
-    const anim = el.animate ? el.animate([{ transform: "none", offset: 0 }, { transform: lift, offset: 0.22 }, { transform: end, offset: 1 }], { duration: 1400, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" }) : null;
-    const done = () => { if (el.animate) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards" }); setTimeout(() => el.remove(), 520); };
-    if (anim) anim.onfinish = () => setTimeout(done, 900); else setTimeout(() => el.remove(), 1500);
-  }
-  function toGallery() {
-    closeSell();
-    const r = view.getBoundingClientRect();
-    cx = (GZONE.x0 + GZONE.x1) / 2; cy = (GZONE.y0 + GZONE.y1) / 2;
-    const want = Math.min(W / ((GZONE.x1 - GZONE.x0) * 1.05), H / ((GZONE.y1 - GZONE.y0) * 1.1)) / k0;
-    zoomAt(want / Z, r.left + W / 2, r.top + H / 2);
-    sync();
-  }
-  function startLasso(kind) {
-    if (kind) lassoFor = kind;
-    if (!tagA && !tagU) { if (lassoFor === "theme") { sellText(`<p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-x>OK</button></p>`, "Paint something on the wall first, then come back and draw a loop around it."); } return; }
-    if (pick) pick.close();
-    if (caps) caps.hidden = true;
-    if (kindPick) kindPick.hidden = true;
-    if (colPop) colPop.hidden = true;
-    closeBox();
-    sellMode = true;
-    lasso = null; lassoDrag = false;
-    selling = { g: null, quote: null };
-    sellPop.hidden = false;
-    popTitle(lassoFor === "theme" ? "Theme of the week" : "Sell to Haiku");
-    sellText(`<p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-x>Cancel</button></p>`, lassoFor === "theme" ? "Draw a loop around the drawing you want to enter. Only your own strokes count, everything Haiku will judge lights up." : "Draw a loop around the drawing you want to sell. Only your own strokes count, everything that will be sold lights up.");
-    cursor();
-    drawSel();
-  }
-  function lassoDone() {
-    lassoDrag = false;
-    const g = lasso && lasso.length >= 6 ? picked(lasso) : null;
-    if (!g) {
-      selling.g = null;
-      sellText(`<p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-x>Cancel</button></p>`, "None of your own paint is inside that loop. Draw around something you painted yourself.");
-      drawSel();
-      return;
-    }
-    selling = { g, quote: null };
-    const n = g.ops.filter((o) => o.k !== "e").length;
-    sellText(`<p data-sell-msg></p><p class="bk-row"><button class="btn go" type="button" data-sell-ask>${lassoFor === "theme" ? "Enter it" : "Show it to Haiku"}</button><button class="btn" type="button" data-sell-again>Draw again</button><button class="btn" type="button" data-sell-x>Cancel</button></p>`, `${n} ${n === 1 ? "stroke" : "strokes"} of yours light up. Only these go to Haiku.`);
-    drawSel();
-  }
-  function closeSell() {
-    themeRun++;
-    if (sellPop) sellPop.classList.remove("right");
-    sellMode = false; lasso = null; lassoDrag = false;
-    selling = null;
-    if (sellPop) sellPop.hidden = true;
-    drawSel();
-    if (view) cursor();
-  }
-  async function askHaiku() {
-    const run = selling;
-    if (!run || !run.g) return;
-    const g = run.g, img = snap(g);
-    run.busy = true;
-    sellText(`<p class="pt-sell-i"><img alt="Your drawing" src="${img}"></p><p data-sell-msg></p>`, "Haiku is looking at your drawing...");
-    if (lassoFor === "theme") {
-      try {
-        await ensure();
-        const j = await api("/wall/theme/enter", { ids: g.ops.map((o) => [o.p, o.id]), key: wallKey, img });
-        if (selling !== run) return;
-        run.busy = false;
-        const place = j.rank ? ["1st", "2nd", "3rd"][j.rank - 1] || j.rank + "th" : "";
-        if (j.moved) {
-          g.ops.forEach((o) => { const P = panels.get(o.p); if (P) P.seen[o.id] = true; drop(o.p, o.id); forget(o.id); });
-          sellMode = false; lasso = null; lassoDrag = false;
-          drawSel();
-          sync();
-          fly(g, j.to);
-          galleryJob = null;
-          setTimeout(loadGallery, 1500);
-        }
-        sellText(`<p class="pt-sell-i"><img alt="Your drawing" src="${img}"></p><p class="pt-sell-c" data-sell-msg></p>
-<p>Haiku gives it <b>${j.score}/10</b> for "${escT(j.title)}".${place ? ` You are <b>${place}</b> this week so far.` : ""}</p>
-<p class="pt-sell-n">${j.moved ? `It moved into frame <b>#${j.rank}</b> of the Wall Gallery. If someone beats it out of the top three, it goes back where you painted it.` : "It is not in the top three, so it stays where you painted it."} ${j.left ? `You can enter ${j.left} more this week, your best one counts.` : "That was your last entry this week."}</p>
-<p class="bk-row">${j.moved ? '<button class="btn" type="button" data-theme-gal>See it</button>' : ""}${j.left ? '<button class="btn" type="button" data-sell-again>Enter another</button>' : ""}<button class="btn go" type="button" data-sell-x>Done</button></p>`, `"${j.comment}"`);
-      } catch (e) {
-        if (selling !== run) return;
-        run.busy = false;
-        sellText(`<p class="pt-sell-i"><img alt="Your drawing" src="${img}"></p><p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-again>Draw again</button><button class="btn" type="button" data-sell-x>Close</button></p>`, e.message);
-      }
-      return;
-    }
-    try {
-      await ensure();
-      const j = await api("/wall/quote", { ids: g.ops.map((o) => [o.p, o.id]), key: wallKey, img });
-      if (selling !== run) return;
-      run.busy = false; run.quote = j; run.img = img;
-      offer(run);
-    } catch (e) {
-      if (selling !== run) return;
-      run.busy = false;
-      sellText(`<p class="pt-sell-i"><img alt="Your drawing" src="${img}"></p><p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-again>Draw again</button><button class="btn" type="button" data-sell-x>Close</button></p>`, e.message);
-    }
-  }
-  function offer(run) {
-    const j = run.quote;
-    const b = sellText(`<p class="pt-sell-i"><img alt="Your drawing" src="${run.img}"></p><p class="pt-sell-c" data-sell-msg></p>
-<p>Haiku gives it <b>${j.score}/10</b> and offers you:</p>
-<p class="pt-sell-pay"><button class="btn go" type="button" data-sell-pay="szy">${cone(14)} ${j.szy} szyszki</button><button class="btn" type="button" data-sell-pay="gzm">${n3(j.gzm)} GZM</button><button class="btn" type="button" data-sell-pay="gzf">${n3(j.gzf)} GZF</button></p>
-<p class="pt-sell-n">Pick how you want to be paid. Haiku buys up to five drawings a day from each wallet.</p>
-<p class="bk-row"><button class="btn" type="button" data-sell-x>Keep it</button></p>`, `"${j.comment}"`);
-    b.querySelector("[data-sell-pay]").focus();
-  }
-  function confirmSell(pay) {
-    const run = selling;
-    if (!run || !run.quote) return;
-    run.pay = pay;
-    const j = run.quote, price = pay === "szy" ? `${j.szy} szyszki` : `${n3(j[pay])} ${pay.toUpperCase()}`;
-    const b = sellText(`<p class="pt-sell-i"><img alt="Your drawing" src="${run.img}"></p><p data-sell-msg></p>
-<p class="bk-row"><button class="btn go" type="button" data-sell-yes>Yes, sell it</button><button class="btn" type="button" data-sell-back>No, go back</button></p>`, `Sell the lit up paint to Haiku for ${price}? It disappears from the wall for good and comes back as a card at the kiosk.`);
-    b.querySelector("[data-sell-yes]").focus();
-  }
-  async function finishSell(btn) {
-    const run = selling;
-    if (!run || !run.quote || !run.pay) return;
-    const pay = run.pay;
-    sellPop.querySelectorAll("[data-sell-yes],[data-sell-back]").forEach((b) => { b.disabled = true; });
-    btn.textContent = "Selling...";
-    try {
-      const j = await api("/wall/sell", { quote: run.quote.quote, pay });
-      run.g.ops.forEach((o) => { const P = panels.get(o.p); if (P) P.seen[o.id] = true; drop(o.p, o.id); forget(o.id); });
-      sync();
-      if (selling === run) closeSell();
-      toast(`Haiku bought your drawing: +${pay === "szy" ? j.got + " szyszki" : n3(j.got) + " " + pay.toUpperCase()}`);
-      if (j.card) dispatchEvent(new CustomEvent("gz:card", { detail: j.card }));
-    } catch (e) {
-      if (selling !== run) return;
-      sellText(`<p data-sell-msg></p><p class="bk-row"><button class="btn" type="button" data-sell-x>OK</button></p>`, e.message);
-    }
-  }
 
   const body = (it) => {
     const b = { k: it.k, d: it.raw, w: it.wr };
@@ -2713,8 +2437,6 @@ export function createMural(el, opts) {
     if (it.m) b.m = it.m;
     if (it.s) b.s = it.s;
     if (it.q) b.q = it.q;
-    if (it.a) b.a = it.a;
-    if (it.u) b.u = it.u;
     return b;
   };
 
@@ -2764,12 +2486,10 @@ export function createMural(el, opts) {
   }
 
   function send(it) {
-    if (!it.a && tagA) it.a = tagA;
-    if (!it.u && tagU) it.u = tagU;
     pack(it);
     remember(it.id, it.g || it.id, it.p);
     posted++;
-    it.saved = fetch(dbUrl(pathOf(it.p) + "/" + it.id), { method: "PUT", body: JSON.stringify({ ...body(it), t: { ".sv": "timestamp" } }) })
+    it.saved = fetch(DB + "/" + pathOf(it.p) + "/" + it.id + ".json", { method: "PUT", body: JSON.stringify({ ...body(it), t: { ".sv": "timestamp" } }) })
       .then((r) => { if (!r.ok) throw r.status; })
       .catch(() => {
         it.local = true;
@@ -2788,7 +2508,7 @@ export function createMural(el, opts) {
     patch[pathOf(it.p) + "/" + id] = null;
     patch[binOf(it.p) + "/" + id] = { ...body(it), e: { ".sv": "timestamp" } };
     (it.saved || Promise.resolve())
-      .then(() => { if (it.local) return { ok: true }; return fetch(dbUrl(""), { method: "PATCH", body: JSON.stringify(patch) }); })
+      .then(() => { if (it.local) return { ok: true }; return fetch(DB + "/.json", { method: "PATCH", body: JSON.stringify(patch) }); })
       .then((r) => { if (!r.ok) throw r.status; })
       .catch(() => { if (g) remember(id, g, it.p); insert(it, false); sync(); flash("COULD NOT UNDO THAT, TRY AGAIN"); });
   }
@@ -2799,7 +2519,7 @@ export function createMural(el, opts) {
   }
 
   function undo() {
-    if (SPACE.readOnly || live || lapse) return;
+    if (live || lapse) return;
     let last = null;
     for (let i = order.length - 1; i >= 0 && !last; i--) last = find(order[i], minePanel[order[i]] || 0);
     if (!last) { flash("NOTHING OF YOURS LEFT TO UNDO"); return; }
@@ -2811,7 +2531,7 @@ export function createMural(el, opts) {
   }
 
   function redoLast() {
-    if (SPACE.readOnly || live || lapse) return;
+    if (live || lapse) return;
     const group = redo.pop();
     if (!group) return;
     const g = newGroup();
@@ -2826,7 +2546,6 @@ export function createMural(el, opts) {
   }
 
   function wallPoint(x, y) {
-    if (host) aimNow();
     const r = view.getBoundingClientRect(), ppu = k0 * Z;
     return [cx + (x - r.left - W / 2) / ppu, cy + (y - r.top - H / 2) / ppu];
   }
@@ -2835,17 +2554,13 @@ export function createMural(el, opts) {
     live.d.push(x, y);
     const i = live.d.length - 2;
     shown.forEach((t) => { if (t.ready && t.L === level && !live.ps.has(t)) replayLive(t); });
-    if (ext.size) {
-      const gx = live.p * WX + x, R = live.w * 4.5 + 8;
-      ext.forEach((t) => { if (!live.ps.has(t) && gx + R > t.v.x0 && gx - R < t.x1 && y + R > t.v.y0 && y - R < t.y1) replayLive(t); });
-    }
     if (live.mask) layers.forEach((L) => { if (L.tile && wants(L, live) && !live.ps.has(L.tile)) { replayLive(L.tile); L.full = true; } });
     live.ps.forEach((pt, t) => {
       if (pt.n === live.d.length) return;
       pt.add(...at(live, i, t.v));
       pt.n = live.d.length;
       reset(t.c);
-      if (t.ext) t.dirty = true;
+     
     });
     if (live.mask) {
       const v = viewNow(), ov = [];
@@ -2865,7 +2580,7 @@ export function createMural(el, opts) {
 
   function open(p, x, y, g, carry) {
     const zm = zoomNow(), zl = zm.zl, sk = strokeKind(), { k, c, h } = sk, w = strokeW(sk, zm);
-    live = { id: pushId(), p, k, c, h, w, z: zl, d: [], g, ps: new Map(), mask: maskNow(p, zl, w * marginOf(c, h)), a: tagA || undefined, u: tagU || undefined, ppu0: Z, r: h === "roller" && carry ? carry : undefined };
+    live = { id: pushId(), p, k, c, h, w, z: zl, d: [], g, ps: new Map(), mask: maskNow(p, zl, w * marginOf(c, h)), ppu0: Z, r: h === "roller" && carry ? carry : undefined };
     if (c && c !== "bands") keepColor(c[0] === "n" ? c.slice(1) : c);
     panel(p).seen[live.id] = true;
     layers.forEach((L) => { if (wants(L, live) && !L.tile && !L.job) rerender(L, true); });
@@ -2878,7 +2593,7 @@ export function createMural(el, opts) {
     live = null;
     if (op.h === "roller") rollGauge();
     inkStop(op);
-    op.ps.forEach((pt, t) => { pt.end(); reset(t.c); if (t.ext) t.dirty = true; });
+    op.ps.forEach((pt, t) => { pt.end(); reset(t.c); });
     op.drawn = new Set(op.ps.keys());
     delete op.ps;
     op.up = op.d.some((n, i) => i % 2 === 1 && n < 0);
@@ -2898,18 +2613,17 @@ export function createMural(el, opts) {
     rollShown = q;
     const el = chrome && chrome.querySelector("[data-roll-lv]");
     if (el) { el.style.transition = q >= 1 ? "transform .6s cubic-bezier(.2,.8,.3,1)" : "transform .1s linear"; el.style.transform = `scaleY(${q})`; el.parentNode.classList.toggle("dry", q < 0.35); }
-    if (host && host.roll) host.roll(q);
   }
 
   function abort() {
     const op = live;
     live = null;
     inkStop(op);
-    op.ps.forEach((_, t) => (t.ext ? t.redraw() : t.mode ? rerender(t.layer, true) : render(t)));
+    op.ps.forEach((_, t) => (t.mode ? rerender(t.layer, true) : render(t)));
   }
 
   function sample(ux, uy) {
-    const x = live.p ? ux - live.p * WX : Math.max(0, ux), y = clamp(uy, -UPH, WY);
+    const x = live.p ? ux - live.p * WX : Math.max(0, ux), y = clamp(uy, topAt(ux), WY);
     if (x < 0 || x > WX) {
       const n = live.d.length, px = live.d[n - 2], py = live.d[n - 1], edge = x < 0 ? 0 : WX;
       const ey = py + ((y - py) * (edge - px)) / (x - px);
@@ -2927,7 +2641,7 @@ export function createMural(el, opts) {
   function step() {
     if (!live || !client) return;
     const [ux, uy] = wallPoint(...client), n = live.d.length;
-    if (Math.hypot(ux - live.p * WX - live.d[n - 2], clamp(uy, -UPH, WY) - live.d[n - 1]) >= 2 / Z) sample(ux, uy);
+    if (Math.hypot(ux - live.p * WX - live.d[n - 2], clamp(uy, topAt(ux), WY) - live.d[n - 1]) >= 2 / Z) sample(ux, uy);
   }
 
   function hold() {
@@ -2942,7 +2656,6 @@ export function createMural(el, opts) {
     const v = viewNow(), ppu = k0 * Z, list = opsIn(v.x0, v.y0, v.x0 + W / ppu, v.y0 + H / ppu);
     if (!list.length) { flash("NOTHING HAS BEEN PAINTED HERE YET"); return; }
     if (pick) pick.close();
-    closeSell();
     const cv = document.createElement("canvas");
     cv.className = "wv-tl";
     cv.width = Math.max(1, Math.round(W * DPR())); cv.height = Math.max(1, Math.round(H * DPR()));
@@ -3036,7 +2749,7 @@ export function createMural(el, opts) {
     const h = tool === "roller" || tool === "wipe" ? "roller" : tool === "spray" && head !== "std" ? head : undefined;
     return { k, c, h };
   };
-  const zoomNow = () => { const zz = host ? Z / HOST_K : (k0 * Z) / 1.15; return { zz, zl: Math.max(0, Math.ceil(Math.log2(zz) - 1e-9)) }; };
+  const zoomNow = () => { const zz = (k0 * Z) / 1.15; return { zz, zl: Math.max(0, Math.ceil(Math.log2(zz) - 1e-9)) }; };
   const baseW = (k, h) => (k === "e" && h !== "roller" ? sizeOf(RUBS) : sizeOf(SIZES) * (h === "roller" ? ROLL_K : 1));
   const strokeW = ({ k, c, h }, { zz, zl }) => Math.min(W_MAX / 2 ** zl, spanOf(c, h), baseW(k, h) / zz);
   const fitRatio = () => { if (tool === "tape" || tool === "stencil") return 1; const sk = strokeKind(), zm = zoomNow(); return strokeW(sk, zm) / (baseW(sk.k, sk.h) / zm.zz); };
@@ -3048,13 +2761,12 @@ export function createMural(el, opts) {
     const d = ringFor(), nd = Math.max(4, Math.round(d));
     if (d > 0 && nd !== ringD) { ringD = nd; ring.style.width = ring.style.height = ringD + "px"; }
     ring.style.transform = `translate(${(e.clientX - r.left - ringD / 2).toFixed(1)}px,${(e.clientY - r.top - ringD / 2).toFixed(1)}px)`;
-    const on = !hoverK && !sellMode && d > 0;
+    const on = !hoverK && d > 0;
     if (ring.hidden === on) ring.hidden = !on;
   }
   function cursor() {
     if (!view) return;
     hoverK = "";
-    if (SPACE.readOnly) { if (ring) ring.hidden = true; view.style.cursor = roPan ? "grabbing" : "grab"; return; }
     const d = ringFor();
     ringD = Math.max(4, Math.round(d));
     if (ring) {
@@ -3064,7 +2776,6 @@ export function createMural(el, opts) {
       if (!d) ring.hidden = true;
     }
     if (lapse) { view.style.cursor = "progress"; return; }
-    if (sellMode) { view.style.cursor = "crosshair"; if (ring) ring.hidden = true; return; }
     if (sampling) { view.style.cursor = "crosshair"; return; }
     if (tool === "stencil") { view.style.cursor = "pointer"; return; }
     if (TOUCH) return;
@@ -3104,28 +2815,21 @@ export function createMural(el, opts) {
     chrome.setAttribute("aria-label", "The Wall, spray paint");
     chrome.hidden = true;
     const rbB = (attrs, ico, label, title) => `<button type="button" class="rb-b" ${attrs} title="${title || label}">${T16(ico)}<span>${label}</span></button>`;
-    const grp = (name, body, cls = "") => `<div class="rb-g${cls}" data-g="${name}"><div class="rb-t">${body}</div><div class="rb-n">${name}</div></div>`;
+    const grp = (name, body, cls = "") => `<div class="rb-g${cls}"><div class="rb-t">${body}</div><div class="rb-n">${name}</div></div>`;
     const tl = (list) => list.map(([t, title]) => rbB(`data-tool="${t}"`, ICONS[t], { bands: "Rainbow", roller: "Roller", wipe: "Wipe" }[t] || title.split(",")[0].replace("Spray can", "Spray").replace("Masking tape", "Tape").replace("Stencils", "Stencil"), title)).join("").replace('data-tool="roller" title', 'data-tool="roller" style="position:relative" title').replace(/(data-tool="roller"[^>]*>)/, '$1<i class="rb-lv" aria-hidden="true"><b data-roll-lv></b></i>');
     chrome.innerHTML =
       `<header class="tb"><span class="tb-i">${icon("bricks")}</span><h2 class="tb-t">The Wall - Paint</h2><span class="tb-btns"><button class="tb-x" type="button" data-pt-close aria-label="Back to the map"></button></span></header>` +
       `<div class="rb" data-rb>` +
       grp("Paint", tl(TOOLS.slice(0, 5))) + grp("Cover", tl(TOOLS.slice(5))) +
-      grp("Wall", rbB("data-mat", ICONS.wallk, "Material", "Change the wall material: place a box, size it, then use it") + rbB("data-sellmode", ICONS.sell, "Sell", "Sell your own drawing to Haiku: draw a loop around it") + rbB("data-theme", ICONS.theme, "Theme", "Theme of the week: enter a drawing, Haiku's best three go to the wall gallery")) +
+      grp("Wall", rbB("data-mat", ICONS.wallk, "Material", "Change the wall material: place a box, size it, then use it")) +
       grp("Cap", rbB("data-caps", ICONS.caps, "Standard ▾", "Spray caps")) +
       grp("Size", `<input type="range" min="0" max="${SIZE_TOP}" step="0.05" data-size aria-label="Brush size"><span class="rb-dot"><i data-dot></i></span>`, " rb-size") +
       grp("Color", `<button type="button" class="rb-b rb-cur" data-colbtn title="Pick any color"><i data-cur></i><span>Color ▾</span></button><span class="rb-rec" data-recent></span>`) +
       grp("History", rbB("data-undo", ICONS.undo, "Undo", `Take back your last stroke (${UNDO_KEY})`) + rbB("data-redo", ICONS.redo, "Redo", `Put it back (Shift+${UNDO_KEY})`) + rbB("data-lapse", ICONS.lapse, "Replay", "Timelapse: watch this part of the wall get painted")) +
-      grp("View", rbB('data-zoom="in"', ICONS.zin, "Zoom in", "Zoom in (E or the wheel)") + rbB('data-zoom="out"', ICONS.zout, "Zoom out", "Zoom out (Q or the wheel)") + (TOUCH ? "" : rbB("data-big", ICONS.play, "Big wall", "Play: walk up to the wall in 3D, with a scissor lift up to 12 meters") + rbB("data-cancur", ICONS.cancur, "Can cursor", "Show a spray can next to the brush"))) +
+      grp("View", rbB('data-zoom="in"', ICONS.zin, "Zoom in", "Zoom in (E or the wheel)") + rbB('data-zoom="out"', ICONS.zout, "Zoom out", "Zoom out (Q or the wheel)")) +
       `</div><div class="pt-mid"><div class="pt-hole">` +
       `<div class="pt-lapse" role="status" hidden><span class="pt-lapse-d" data-lapse-date></span><span class="pt-bar"><i></i></span><button class="btn" type="button" data-lapse-stop>Stop</button></div></div></div>` +
       `<footer class="stb"><span data-where>The start of the wall</span><span data-hint>${HINTS.paint}</span><span class="stb-act"><button class="btn" type="button" data-pt-close>Back to the map</button></span></footer>`;
-    if (SPACE.readOnly) {
-      chrome.classList.add("is-ro");
-      chrome.setAttribute("aria-label", SPACE.title || "The old wall");
-      chrome.querySelector(".tb-t").textContent = SPACE.title || "The Old Wall";
-      chrome.querySelector("[data-hint]").textContent = "Look only: drag to move, the wheel or a pinch to zoom, Replay to watch it get painted";
-      chrome.querySelectorAll("[data-pt-close]").forEach((b) => { if (b.classList.contains("btn")) b.textContent = "Back to the planet"; else b.setAttribute("aria-label", "Back to the planet"); });
-    }
     document.body.appendChild(chrome);
     view = document.createElement("div");
     view.className = "wv";
@@ -3149,10 +2853,6 @@ export function createMural(el, opts) {
     ring.hidden = true;
     ring.innerHTML = "<i></i>";
     view.append(ring);
-    selCv = document.createElement("canvas");
-    selCv.className = "wv-sel";
-    selCv.hidden = true;
-    view.append(selCv);
     kindPick = document.createElement("div");
     kindPick.className = "pt-pick pt-kinds";
     kindPick.hidden = true;
@@ -3167,25 +2867,6 @@ export function createMural(el, opts) {
       if (!b) return;
       kindPick.hidden = true;
       if (b.dataset.kind) startBox(b.dataset.kind);
-    });
-    sellPop = document.createElement("div");
-    sellPop.className = "pt-pick pt-sell";
-    sellPop.hidden = true;
-    sellPop.setAttribute("role", "dialog");
-    sellPop.setAttribute("aria-label", "Sell to Haiku");
-    sellPop.innerHTML = `<header class="tb"><h2 class="tb-t">Sell to Haiku</h2><span class="tb-btns"><button class="tb-x" type="button" data-sell-x aria-label="Close"></button></span></header><div class="pt-sell-b" data-sell-b></div>`;
-    chrome.append(sellPop);
-    sellPop.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b || b.disabled) return;
-      if (b.hasAttribute("data-sell-x")) closeSell();
-      else if (b.hasAttribute("data-sell-ask")) askHaiku();
-      else if (b.hasAttribute("data-sell-again")) startLasso();
-      else if (b.hasAttribute("data-theme-enter")) startLasso("theme");
-      else if (b.hasAttribute("data-theme-gal")) toGallery();
-      else if (b.dataset.sellPay) confirmSell(b.dataset.sellPay);
-      else if (b.hasAttribute("data-sell-yes")) finishSell(b);
-      else if (b.hasAttribute("data-sell-back") && selling && selling.quote) offer(selling);
     });
     caps = document.createElement("div");
     caps.className = "pt-pick pt-caps";
@@ -3238,8 +2919,8 @@ export function createMural(el, opts) {
       if (b.dataset.color) { const c = b.dataset.color; if (HEX.test(c)) cpHsv = rgb2hsv(rgbOf(c)); cpSet(c, true); }
     });
     lapseEl = chrome.querySelector(".pt-lapse");
-    pick = picker(chrome, { onPick: placeStencil, onCut: () => cut.open(), onPicture: (f) => cut.picture(f), onDescribe: () => cut.describe() });
-    cut = cutter(chrome, { onSave: placeStencil, draw: (prompt) => ensure().then(() => api("/wall/stencil", { prompt })) });
+    pick = picker(chrome, { onPick: placeStencil, onCut: () => cut.open(), onPicture: (f) => cut.picture(f) });
+    cut = cutter(chrome, { onSave: placeStencil });
     chrome.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b || b.closest(".pt-pick,.pt-cut")) return;
@@ -3250,9 +2931,6 @@ export function createMural(el, opts) {
       if (b.hasAttribute("data-redo")) { redoLast(); return; }
       if (b.hasAttribute("data-caps")) { if (caps.hidden) openCaps(); else caps.hidden = true; pick.close(); colPop.hidden = true; sampling = false; sync(); return; }
       if (b.hasAttribute("data-mat")) { if (kindPick.hidden) openMats(); else kindPick.hidden = true; return; }
-      if (b.hasAttribute("data-sellmode")) { if (sellMode && lassoFor === "sell") closeSell(); else if (!tagA && !tagU) flash("NOTHING HERE IS YOURS TO SELL YET"); else startLasso("sell"); sync(); return; }
-      if (b.hasAttribute("data-theme")) { if (sellPop && !sellPop.hidden && lassoFor === "theme") closeSell(); else openTheme(); sync(); return; }
-      if (b.hasAttribute("data-big")) { location.href = `/wall/?x=${Math.round(cx)}&y=${Math.round(clamp(cy, 0, WY))}`; return; }
       if (b.hasAttribute("data-cancur")) { canCursor = !canCursor; try { localStorage.setItem("gl-wall-can", canCursor ? "1" : "0"); } catch (err) {} sync(); return; }
       if (b.dataset.zoom) { const r = view.getBoundingClientRect(); zoomAt(b.dataset.zoom === "in" ? 2 : 0.5, r.left + W / 2, r.top + H / 2); return; }
       if (b.dataset.tool) {
@@ -3260,7 +2938,6 @@ export function createMural(el, opts) {
         if (t === "stencil") { if (!sheets.some(inView) || tool === "stencil") { pick.toggle(); if (pick.shown) { colPop.hidden = true; sampling = false; } } }
         else pick.close();
         caps.hidden = true;
-        if (sellMode) closeSell();
         tool = t;
         if (BRUSH.includes(t)) brush = t;
       }
@@ -3292,7 +2969,6 @@ export function createMural(el, opts) {
           if (sheetDrag) endDrag();
           if (rip) endRip(true);
           if (liftDrag) endLift(true);
-          if (lassoDrag) { lassoDrag = false; lasso = null; drawSel(); }
           drawOverlays();
           if (tick) { cancelAnimationFrame(tick); tick = 0; }
           pinch = two();
@@ -3302,22 +2978,7 @@ export function createMural(el, opts) {
       }
       if (e.button !== 0 || live || pinch || tapeDrag || sheetDrag || rip || liftDrag) return;
       e.preventDefault();
-      if (SPACE.readOnly) {
-        roPan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx, cy };
-        try { view.setPointerCapture(e.pointerId); } catch (err) {}
-        view.style.cursor = "grabbing";
-        return;
-      }
       if (sampling) { sampleAt(e); return; }
-      if (sellMode) {
-        if (selling && (selling.busy || selling.quote)) return;
-        lasso = wallPoint(e.clientX, e.clientY);
-        lassoDrag = { id: e.pointerId };
-        selling = { g: null, quote: null };
-        try { view.setPointerCapture(e.pointerId); } catch (err) {}
-        drawSel();
-        return;
-      }
       if (!colPop.hidden) { colPop.hidden = true; sync(); }
       if (pick.shown) pick.close();
       if (!caps.hidden) { caps.hidden = true; sync(); }
@@ -3332,9 +2993,7 @@ export function createMural(el, opts) {
       if (tool === "stencil") { grabSheet(e); return; }
       if (posted >= MAX_POSTS) { flash("THAT IS ENOUGH ART FOR ONE VISIT"); return; }
       const [ux, uy] = wallPoint(e.clientX, e.clientY);
-      if (ux < 0 || uy < -UPH || uy > WY) return;
-      if (inZone(ux, uy)) { flash("THIS IS THE WALL GALLERY, PAINT BELOW IT"); return; }
-      if (SPACE.inside && !SPACE.inside(ux, uy)) return;
+      if (ux < 0 || uy < topAt(ux) || uy > WY) return;
       try { view.setPointerCapture(e.pointerId); } catch (err) {}
       gesture = { id: e.pointerId, t0: performance.now() };
       redo.length = 0;
@@ -3358,30 +3017,10 @@ export function createMural(el, opts) {
         present();
         return;
       }
-      if (roPan && e.pointerId === roPan.id) {
-        const ppu = k0 * Z;
-        cx = roPan.cx - (e.clientX - roPan.x) / ppu;
-        cy = roPan.cy - (e.clientY - roPan.y) / ppu;
-        clampView();
-        present();
-        step();
-        return;
-      }
-      if (SPACE.readOnly) return;
       if (rip && e.pointerId === rip.id) { moveRip(e); here(e); return; }
       if (liftDrag && e.pointerId === liftDrag.id) { moveLift(e); here(e); return; }
       if (tapeDrag && e.pointerId === tapeDrag.id) { tapeDrag.b = wallPoint(e.clientX, e.clientY); overlaysSoon(); here(e); return; }
       if (sheetDrag && e.pointerId === sheetDrag.id) { dragSheet(e); here(e); return; }
-      if (lassoDrag && e.pointerId === lassoDrag.id) {
-        const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [], ppu = k0 * Z;
-        for (const ev of list.length ? list : [e]) {
-          const [ux, uy] = wallPoint(ev.clientX, ev.clientY), n = lasso.length;
-          if (n < 4000 && Math.hypot(ux - lasso[n - 2], uy - lasso[n - 1]) * ppu > 3) lasso.push(ux, uy);
-        }
-        drawSel();
-        return;
-      }
-      if (sellMode) return;
       hover(e);
       if (e.pointerType !== "touch" || live) here(e);
       if (!gesture || !live || e.pointerId !== gesture.id) return;
@@ -3390,13 +3029,11 @@ export function createMural(el, opts) {
     });
     const up = (e) => {
       touches.delete(e.pointerId);
-      if (roPan && e.pointerId === roPan.id) { roPan = null; view.style.cursor = "grab"; return; }
       if (pinch) { if (!touches.size) pinch = null; else if (touches.size >= 2) pinch = two(); return; }
       if (rip && e.pointerId === rip.id) { endRip(e.type === "pointercancel"); return; }
       if (liftDrag && e.pointerId === liftDrag.id) { endLift(e.type === "pointercancel"); return; }
       if (tapeDrag && e.pointerId === tapeDrag.id) { if (e.type === "pointercancel") { tapeDrag = null; drawOverlays(); } else layTape(); return; }
       if (sheetDrag && e.pointerId === sheetDrag.id) { endDrag(); return; }
-      if (lassoDrag && e.pointerId === lassoDrag.id) { if (e.type === "pointercancel") { lassoDrag = false; lasso = null; drawSel(); } else lassoDone(); return; }
       if (!gesture || e.pointerId !== gesture.id) return;
       gesture = null;
       if (tick) { cancelAnimationFrame(tick); tick = 0; }
@@ -3419,7 +3056,6 @@ export function createMural(el, opts) {
       paintOp({ id: "-cap-" + id + col, p: 0, k: "d", c: col, h: id === "std" ? undefined : id, w: 6 * d, d: pts }, x, { x0: 0, y0: 0, r: 1 });
       b.setAttribute("aria-pressed", String(id === head));
     });
-    closeSell();
     caps.hidden = false;
   }
 
@@ -3433,7 +3069,6 @@ export function createMural(el, opts) {
     const text = (m > 0 ? `${m} m from the start` : "The start of the wall") + high + zoom + `, ${n} ${n === 1 ? "stroke" : "strokes"} here`;
     if (text !== said) { said = text; chrome.querySelector("[data-where]").textContent = text; }
     placeMat();
-    if (sellMode) drawSel();
   }
 
   const curColor = () => (tool === "bands" ? "rainbow" : tool === "chalk" || tool === "neon" ? hex : color);
@@ -3450,7 +3085,6 @@ export function createMural(el, opts) {
     if (pick) pick.close();
     caps.hidden = true;
     if (kindPick) kindPick.hidden = true;
-    closeSell();
     colPop.hidden = false;
   }
   function cpSet(c, commit) {
@@ -3504,7 +3138,7 @@ export function createMural(el, opts) {
   }
 
   function sync() {
-    if (!chrome) { if (host && host.sync) host.sync(); return; }
+    if (!chrome) return;
     const cur = curColor();
     chrome.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
     chrome.querySelector("[data-lapse]").setAttribute("aria-pressed", String(!!lapse));
@@ -3525,7 +3159,7 @@ export function createMural(el, opts) {
     dot.style.boxShadow = tool === "eraser" || tool === "wipe" ? "0 0 0 1px #000" : "";
     const key = recent.join() + "|" + cur;
     if (key !== recentKey) { recentKey = key; chrome.querySelector("[data-recent]").innerHTML = recent.map((h) => `<button type="button" data-color="${h}" title="${h}" aria-pressed="${h === cur}" style="background:${swatchBg(h)}"></button>`).join(""); }
-    const h = SPACE.readOnly ? "Look only: drag to move around, the wheel or a pinch zooms, Replay shows how it got painted" : HINTS[tool] || HINTS.paint;
+    const h = HINTS[tool] || HINTS.paint;
     if (h !== hint) { hint = h; chrome.querySelector("[data-hint]").textContent = h; }
     where();
     if (active) { cursor(); drawOverlays(); }
@@ -3574,188 +3208,29 @@ export function createMural(el, opts) {
     flash("SECRET COLOR UNLOCKED: RAINBOW");
   });
 
-  function aimNow() {
-    const a = host && host.aim();
-    if (!a) return false;
-    cx = a.x; cy = a.y; Z = Math.max(1e-3, a.ppu); k0 = 1;
-    return true;
-  }
-  const hostEv = (type) => ({ type: type || "pointermove", clientX: W / 2, clientY: H / 2, pointerId: 7, pointerType: "mouse", button: 0, preventDefault() {} });
-  function hostDown() {
-    if (!aimNow() || live || tapeDrag || sheetDrag || rip || liftDrag) return;
-    const e = hostEv("pointerdown");
-    here(e);
-    const P = canvasPt(e), v = viewNow(), hit = sheets.slice().reverse().find((sh) => onLayer(sh, P, v));
-    if (hit) { nextLayer(hit); return; }
-    if (tool === "tape") { startTape(e); return; }
-    if (tool === "stencil") { grabSheet(e); return; }
-    if (posted >= MAX_POSTS * 5) { flash("THAT IS ENOUGH ART FOR ONE VISIT"); return; }
-    const [ux, uy] = wallPoint(e.clientX, e.clientY);
-    if (ux < 0 || uy < -UPH || uy > WY) return;
-    if (inZone(ux, uy)) { flash("THIS IS THE WALL GALLERY, PAINT BELOW IT"); return; }
-    if (SPACE.inside && !SPACE.inside(ux, uy)) return;
-    gesture = { id: e.pointerId, t0: performance.now() };
-    redo.length = 0;
-    client = [e.clientX, e.clientY];
-    const p = Math.floor(ux / WX);
-    open(p, ux - p * WX, uy, newGroup());
-    if (!tick) tick = requestAnimationFrame(hold);
-  }
-  function hostMove() {
-    if (!aimNow()) return;
-    const e = hostEv();
-    if (rip) { moveRip(e); here(e); return; }
-    if (liftDrag) { moveLift(e); here(e); return; }
-    if (tapeDrag) { tapeDrag.b = wallPoint(e.clientX, e.clientY); here(e); return; }
-    if (sheetDrag) { dragSheet(e); here(e); return; }
-    here(e);
-    if (!live || !gesture) return;
-    client = [e.clientX, e.clientY];
-    if (Math.abs(Z / live.ppu0 - 1) > 0.3) {
-      const [ux, uy] = wallPoint(e.clientX, e.clientY);
-      sample(ux, uy);
-      const q = live, n = q.d.length;
-      close();
-      open(q.p, q.d[n - 2], q.d[n - 1], q.g);
-      return;
-    }
-    step();
-  }
-  function hostUp(cancel) {
-    const e = hostEv(cancel ? "pointercancel" : "pointerup");
-    if (rip) { endRip(!!cancel); return; }
-    if (liftDrag) { endLift(!!cancel); return; }
-    if (tapeDrag) { if (cancel) tapeDrag = null; else layTape(); return; }
-    if (sheetDrag) { endDrag(); return; }
-    if (!gesture) return;
-    gesture = null;
-    if (tick) { cancelAnimationFrame(tick); tick = 0; }
-    if (live) { if (cancel) abort(); else close(); }
-    sync();
-    return e;
-  }
-  function propsInto(c, v, Wc, Hc, d) {
-    DPR_OV = d || 0;
-    [["tape", drawTapes], ["sheet", drawSheets], ["flap", drawFlaps]].forEach(([kind, draw]) => {
-      const L = { kind, cache: null, tile: null }, sink = [];
-      if (!layerOn(L)) return;
-      reset(c);
-      draw(L, c, v, Wc, Hc, sink);
-      if (sink.length) {
-        const list = opsIn(v.x0, v.y0, v.x0 + Wc / v.r, v.y0 + Hc / v.r).filter((op) => wants(L, op));
-        if (list.length) {
-          const pc = Object.assign(document.createElement("canvas"), { width: Wc, height: Hc }), q = pc.getContext("2d");
-          list.forEach((op) => paintOp(op, q, v, kind, alive));
-          sink.forEach((p) => { c.save(); c.clip(p.path, p.rule); c.drawImage(pc, 0, 0); c.restore(); });
-        }
-      }
-      if (kind === "sheet") sheets.forEach((sh) => { if (tool === "stencil") sheetTools(c, sh, v); layerBtn(c, sh, v); });
-    });
-    DPR_OV = 0;
-    reset(c);
-  }
   let liveCv = null, nullCtx = null;
-  function liveInto(c, v, Wc, Hc, d) {
-    if (!live || !live.mask || !live.d.length) return;
-    DPR_OV = d || 0;
-    if (!nullCtx) nullCtx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
-    [["tape", drawTapes], ["sheet", drawSheets], ["flap", drawFlaps]].forEach(([kind, draw]) => {
-      const L = { kind, cache: null, tile: null }, sink = [];
-      if (!layerOn(L) || !wants(L, live)) return;
-      draw(L, nullCtx, v, Wc, Hc, sink);
-      reset(nullCtx);
-      if (!sink.length) return;
-      if (!liveCv) liveCv = document.createElement("canvas");
-      if (liveCv.width !== Wc || liveCv.height !== Hc) { liveCv.width = Wc; liveCv.height = Hc; }
-      const q = liveCv.getContext("2d");
-      q.setTransform(1, 0, 0, 1, 0, 0);
-      reset(q);
-      q.clearRect(0, 0, Wc, Hc);
-      paintOp(live, q, v, kind, alive);
-      reset(q);
-      sink.forEach((p) => { c.save(); c.clip(p.path, p.rule); c.drawImage(liveCv, 0, 0); c.restore(); });
-    });
-    DPR_OV = 0;
-    reset(c);
-  }
-  function liveBox() {
-    if (!live || !live.mask || !live.d.length) return null;
-    const b = live.p * WX, R = live.w * 4.5 + 8;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < live.d.length; i += 2) { x0 = Math.min(x0, live.d[i]); x1 = Math.max(x1, live.d[i]); y0 = Math.min(y0, live.d[i + 1]); y1 = Math.max(y1, live.d[i + 1]); }
-    return [b + x0 - R, y0 - R, b + x1 + R, y1 + R];
-  }
-  const moving = () => !!(peels.length || lifts.length || tapeDrag || sheetDrag || rip || liftDrag || sheets.some((sh) => sh.flip));
-  function propBoxes() {
-    const out = [...tapes, ...sheets].map((q) => q.bb);
-    peels.forEach((P) => P.list.forEach((e) => { if (e.t.bb) out.push(e.t.bb); }));
-    lifts.forEach((F) => { if (F.g.bb) out.push(F.g.bb); });
-    if (tapeDrag) out.push([Math.min(tapeDrag.a[0], tapeDrag.b[0]) - tapeDrag.w * 2, Math.min(tapeDrag.a[1], tapeDrag.b[1]) - tapeDrag.w * 2, Math.max(tapeDrag.a[0], tapeDrag.b[0]) + tapeDrag.w * 2, Math.max(tapeDrag.a[1], tapeDrag.b[1]) + tapeDrag.w * 2]);
-    return out;
-  }
-  function attach(h) {
-    if (host) return hostApi;
-    host = h;
-    view = document.createElement("div");
-    W = H = 600; k0 = 1; Z = 4;
-    tapeL = overlay("tape"); sheetL = overlay("sheet"); flapL = overlay("flap");
-    openLive();
-    clearInterval(liveTimer);
-    liveTimer = setInterval(tidy, 1000);
-    return hostApi;
-  }
-  const hostApi = {
-    down: hostDown, move: hostMove, up: hostUp,
-    hover() { if (aimNow()) here(hostEv()); },
-    busy: () => !!(live || tapeDrag || sheetDrag || rip || liftDrag),
-    painting: () => !!live,
-    get: () => ({ tool, color, hex, head, size, rainbow, recent: recent.slice(), cur: curColor(), heads: HEADS.map(([id, name, about]) => ({ id, name, about })), sheets: sheets.length, tapes: tapes.length, redo: redo.length > 0 }),
-    mine: mineHere,
-    set(o) {
-      if (live) return;
-      if (o.tool) { tool = o.tool; if (BRUSH.includes(tool)) brush = tool; }
-      if (o.color) pickColor(o.color);
-      if (o.head && (o.head === "std" || HEAD_IDS.has(o.head))) { head = o.head; try { localStorage.setItem("gl-wall-cap", head); } catch (e) {} }
-      if (typeof o.size === "number") { size = clamp(o.size, 0, SIZE_TOP); try { localStorage.setItem("gl-wall-size", String(size)); } catch (e) {} }
-      if (o.keep) keepColor(o.keep);
-      sync();
-    },
-    width() { aimNow(); const zz = Z / HOST_K; return tool === "tape" ? (sizeOf(TAPES) / Z) * 2.2 : ((tool === "eraser" ? sizeOf(RUBS) : sizeOf(SIZES) * (tool === "spray" ? headSize(head) : tool === "roller" || tool === "wipe" ? ROLL_K : 1)) / zz) * fitRatio(); },
-    undo, redo: redoLast,
-    stencil(st) { if (aimNow()) placeStencil(st); },
-    tiles: ext,
-    ops: (x0, y0, x1, y1) => opsIn(x0, y0, x1, y1),
-    drawProps: propsInto,
-    drawLive: liveInto,
-    liveBox,
-    liveKey: () => (live && live.mask ? live.id + ":" + live.d.length : ""),
-    propsKey: () => geoV + ":" + (moving() ? performance.now().toFixed(0) : "0") + ":" + tool,
-    propBoxes,
-    inkV: () => inkV,
-    inks() { const list = []; others.forEach((q) => { if (q.op) list.push(q.op); }); ghosts.forEach((g) => list.push(g.op)); return list.sort(older); },
-    others() { const now = performance.now(), out = []; others.forEach((q) => { if (now - q.seen < 8000) out.push({ sid: q.sid, x: q.p * WX + q.x, y: q.y, name: q.name || "anon", c: q.c, live: !!q.op }); }); return out; },
-    kinds: () => wallKinds,
-    made: () => made,
-    leave() { leaveLive(); },
-    flash,
-  };
-
-  connect();
+  tiles.forEach((t) => picture(t.p));
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { if (stream) { stream.close(); stream = null; } closeLive(); if (active || host) leaveLive(); }
-    else { if (!stream) connect(); if (active || host) openLive(); }
+    if (document.hidden) { unfollow(); closeLive(); if (active) leaveLive(); }
+    else { if (active) { follow(); openLive(); } }
   });
-  addEventListener("pagehide", () => { if (active || host) leaveLive(); });
+  addEventListener("pagehide", () => { if (active) leaveLive(); });
+
+  /* Where the wall stands when you arrive: the same stretch you clicked on the map, ready to paint. */
+  function entry(h, p = 0) { const f = frame(h.width, h.height); return { ppu: f.k, left: f.left - p * WX * f.k, top: f.top }; }
 
   return {
+    warm() { if (!chrome) build(); wallArt(-1); wallArt(0); (window.requestIdleCallback || setTimeout)(() => wallArt(1)); },
     enter(p = 0) {
       if (!chrome) build();
-      chrome.hidden = false; active = true; made = 0; said = "";
+      chrome.hidden = false; chrome.style.visibility = ""; chrome.classList.remove("in"); void chrome.offsetWidth; chrome.classList.add("in"); active = true; made = 0; said = "";
       view.hidden = false;
       Z = 1; k0 = 0;
       place();
-      cx = p * WX + W / 2 / k0 - LEAD;
-      cy = (ytop + ybot) / 2;
+      const E = entry({ width: W, height: H }, p);
+      Z = E.ppu / k0;
+      cx = (W / 2 - E.left) / E.ppu;
+      cy = (H / 2 - E.top) / E.ppu;
       clampView();
       present();
       view.classList.remove("on");
@@ -3778,6 +3253,7 @@ export function createMural(el, opts) {
       rip = null; liftDrag = null;
       props.forEach((q) => { if (q.pt) flushProp(q); });
       closeLive();
+      unfollow();
       clearInterval(liveTimer);
       leaveLive();
       others.forEach((q) => q.el.remove());
@@ -3791,7 +3267,6 @@ export function createMural(el, opts) {
       if (colPop) colPop.hidden = true;
       sampling = false;
       closeBox();
-      closeSell();
       if (chrome) chrome.hidden = true;
       if (view) { view.hidden = true; view.classList.remove("on"); view.style.cursor = ""; }
       shown.forEach((t) => t.el.remove());
@@ -3802,17 +3277,17 @@ export function createMural(el, opts) {
     hole() {
       if (!chrome) build();
       const was = chrome.hidden;
+      chrome.classList.remove("in");
       chrome.hidden = false;
       const r = chrome.querySelector(".pt-hole").getBoundingClientRect();
       chrome.hidden = was;
       return r;
     },
     resize() { if (active) place(); },
-    span(n) { for (let p = tiles.size; p < Math.min(n, 24); p++) redraw(tile(p, document.createElement("canvas"))); },
-    frame: (hole) => frame(hole.width, hole.height),
+    span(n) { for (let p = tiles.size; p < Math.min(n, 24); p++) picture(tile(p, document.createElement("canvas")).p); },
+    entry,
     made: () => made,
-    view3d: () => ({ x: cx, y: cy }),
+    bake(data) { ingest("/", data); panels.forEach((P) => { P.full = true; }); return (p, y0, h, r, on) => { const cv = document.createElement("canvas"); cv.width = WX * r; cv.height = h * r; const v = { x0: p * WX, y0, r }, c = on || cv.getContext("2d"); opsIn(v.x0, y0, v.x0 + WX, y0 + h).forEach((o) => paintOp(o, c, v)); return cv; }; },
     loading: () => [...lod.values()].some((t) => t.job && shown.has(t)),
-    attach,
   };
 }
