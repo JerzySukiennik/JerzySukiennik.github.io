@@ -44,7 +44,7 @@
 
   function when(t) {
     var d = new Date(t);
-    return isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    return isNaN(d.getTime()) ? "" : "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
   }
 
   function render() {

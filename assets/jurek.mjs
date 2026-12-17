@@ -26,7 +26,7 @@ export function create({ stage, world }) {
   const face = (dx, dy) => (Math.abs(dx) > Math.abs(dy) * 0.7 ? (dx > 0 ? "R" : "L") : dy > 0 ? "F" : "B");
   const gait = (kind, v) => Math.max(8, v / g.person * (kind === "run" ? 9 : 13.5));
 
-  const onDock = (x, y) => { const d = g.places.dock; return y > d.y - 3 && Math.abs(x - d.cx) < d.w / 2 ? Math.round(d.base) + 2 : Math.round(y); };
+  const onDock = (x, y) => { const d = g.places.dock; return y > d.y - 3 && Math.abs(x - d.cx) < d.w / 2 ? Math.round(Math.max(d.base, d.zi)) + 2 : Math.round(y); };
   function moveTo(x, y, v, dt, kind = "walk", z = onDock(sp.x, sp.y)) { const dx = x - sp.x, dy = y - sp.y, d = Math.hypot(dx, dy), st = v * dt; if (d <= st) { sp.at(x, y, z); return true; } const f = face(dx, dy); sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(sp.x + dx / d * st, sp.y + dy / d * st, z); return false; }
   function route(pts, v, kind, z) { let i = 0; return (dt) => { if (i >= pts.length) return true; if (moveTo(pts[i][0], pts[i][1], v, dt, kind, z)) i++; return i >= pts.length; }; }
   function along(to, v, kind) { return (dt) => { const away = job && g.mode === "tall" && (sp.y < scrollY - 20 || sp.y - g.person > scrollY + innerHeight), d = to - s, st = Math.min(Math.abs(d), v * (away ? 9 : 1) * dt), [x0, y0] = on_(s); s += Math.sign(d) * st; const [x, y] = on_(s), f = face(x - x0, y - y0); if (st > 0.01) sp.play((kind === "run" && (f === "R" || f === "L") ? "run" : "walk") + f, gait(kind, v)); sp.at(x, y); return Math.abs(to - s) < 0.5; }; }
@@ -46,7 +46,7 @@ export function create({ stage, world }) {
     say(LINES.kayakGo, 1600);
     start([along(g.pier.s, RUN, "run"), route(left ? pierDown() : [...pierDown(), side], RUN * 0.7, "run"), leap(() => [hx, sit + g.person * 0.3]), then(() => { el.classList.add("out"); el.style.zIndex = Z; rim.style.zIndex = Z + 2; rim.hidden = false; window.gzRipple(hx, hy, w * 0.8); say(LINES.kayak); }), row(far), row(hx), then(() => { el.classList.remove("out"); rim.hidden = true; oar.el.hidden = true; el.style.transform = ""; el.style.zIndex = Math.round(hy); sp.el.style.clipPath = ""; }), leap(() => side), then(() => say(LINES.back)), route(pierUp(), g.speed, "walk"), then(() => { s = g.pier.s; })], "kayak");
   }
-  function leap(to) { let a, t = 0; return (dt) => { if (!a) { a = [sp.x, sp.y]; sp.play(to()[0] > a[0] ? "runR" : "runL", 12); } t += dt / 0.5; const u = clamp(t), b = to(); sp.at(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * g.person * 0.5, Math.max(a[1], b[1], g.places.dock.base + 2)); return u >= 1; }; }
+  function leap(to) { let a, t = 0; return (dt) => { if (!a) { a = [sp.x, sp.y]; sp.play(to()[0] > a[0] ? "runR" : "runL", 12); } t += dt / 0.5; const u = clamp(t), b = to(); sp.at(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * g.person * 0.5, Math.max(a[1], b[1], Math.max(g.places.dock.base, g.places.dock.zi) + 2)); return u >= 1; }; }
 
   /* Fishing: he always walks to the end of the dock first. The caller gets the rod tip only once he stands there. */
   let fishing = null;

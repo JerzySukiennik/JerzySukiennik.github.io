@@ -40,9 +40,9 @@ export function create({ stage, world, desk }) {
   function open() {
     if (cv) return; k = Math.max(1.5, g.k * 1.1); oy = g.mode === "tall" ? Math.max(0, g.pad.y - g.pad.h - innerHeight * 0.7) : 0;
     const h = (g.mode === "tall" ? g.pad.y + 120 * g.s : g.H) - oy; cv = document.createElement("canvas"); cv.className = "vfx"; cv.width = Math.ceil(g.W / k); cv.height = Math.ceil(h / k);
-    cv.style.cssText = `left:0;top:${oy}px;width:${cv.width * k}px;height:${cv.height * k}px;z-index:${Math.round(g.pad.y) + 3}`; stage.append(cv); c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+    cv.style.cssText = `left:0;top:${oy}px;width:${cv.width * k}px;height:${cv.height * k}px;z-index:${Math.round(g.pad.zi) + 3}`; stage.append(cv); c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
   }
-  const X = (x) => x / k, Y = (y) => (y - oy) / k, U = () => g.s / k, ground = () => Y(g.pad.y + 2 * g.s);
+  const X = (x) => x / k, Y = (y) => (y - oy) / k, U = () => g.pad.s / k, ground = () => Y(g.pad.y + 2 * g.s);
   const add = (o) => { if (P.length < 1300) P.push({ a: 0, ...o }); };
   const smoke = (x, y, vx, vy, r, life, hot = 2, grow = 1.8) => add({ t: "s", x, y, vx, vy, r, r1: r * grow + 2, life, hot, n: R(0, 6.28) });
   /* a jet is tied to a nozzle: { at: () => [x, y, angle], power, wide } and always burns from the very bottom of the engines */
@@ -87,7 +87,7 @@ export function create({ stage, world, desk }) {
     if (clip) { const w = a.sp.a.w * a.sp.k, h = a.sp.a.h * a.sp.k, l = a.x - a.sp.a.ax * a.sp.k, t = a.y - a.sp.a.ay * a.sp.k; a.sp.el.style.clipPath = `inset(${Math.max(0, clip.y - t)}px ${Math.max(0, l + w - clip.x - clip.w)}px ${Math.max(0, t + h - clip.y - clip.h)}px ${Math.max(0, clip.x - l)}px)`; const dark = !clip.dark ? 0 : clamp((clip.y + clip.h - a.y) / (14 * g.s)); a.sp.el.style.filter = dark > 0.02 ? `brightness(${(1 - dark * 0.8).toFixed(2)})` : ""; } else if (a.sp.el.style.clipPath) { a.sp.el.style.clipPath = a.sp.el.style.filter = ""; } }
   const done = (a) => new Promise((r) => a.todo.push(() => { r(); return true; })), stand = (a, w) => a.todo.push(() => { a.sp.play(w || "idle", w === "wave" ? 12 : 6); put(a, a.z); return true; });
   const labDoor = () => { const d = g.door; return { x: d.x, y: d.y, w: d.w, h: d.h + 3 * g.s, dark: true }; };
-  function doors() { const d = g.door; if (!door.el) { door.el = div("labdoor"); door.leaf = document.createElement("b"); door.el.append(door.leaf); } door.el.style.cssText = `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.h}px;z-index:${Math.round(d.base) + 1}`; }
+  function doors() { const d = g.door; if (!door.el) { door.el = div("labdoor"); door.leaf = document.createElement("b"); door.el.append(door.leaf); } door.el.style.cssText = `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.h}px;z-index:${Math.round(d.base) + 1};transform:${d.css || "none"}`; }
   const slide = (up, ms = 900) => { const a = door.leaf.animate([{ transform: up ? "none" : "translateY(-101%)" }, { transform: up ? "translateY(-101%)" : "none" }], { duration: calm ? 1 : ms, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" }); return a.finished; };
   const at = (u, h) => g.pad.at(u, h), tiny = () => g.lane[g.lane.length - 1][2];
 
@@ -103,7 +103,7 @@ export function create({ stage, world, desk }) {
     }));
   }
   async function upTower() {
-    const [dx, dy] = at(PAD.door[0], PAD.door[1] - 6), z = Math.round(g.pad.y) + 5, q = tiny();
+    const [dx, dy] = at(PAD.door[0], PAD.door[1] - 6), z = Math.round(g.pad.zi) + 5, q = tiny();
     for (const [i, a] of crew.entries()) { a.todo.push(walk(a, dx, dy, { k: q * 0.82, b: 0.7, z, v: 120, clip: { x: dx - 14 * g.s, y: dy - 34 * g.s, w: 28 * g.s, h: 60 * g.s } })); done(a).then(() => { a.sp.el.style.visibility = "hidden"; a.in = true; }); await nap(420); }
     while (!crew.every((a) => a.in)) await wait(40);
     const car = div("car"); const [cx, y0] = at(136, 20), [, y1] = at(136, PAD.floor + 4); car.style.cssText = `left:${cx - 8 * g.s}px;top:0;width:${16 * g.s}px;height:${20 * g.s}px;z-index:${z}`;
@@ -119,7 +119,7 @@ export function create({ stage, world, desk }) {
     while (!crew.every((a) => a.in)) await wait(40);
   }
   async function comeHome() {
-    A.crew = 1; pad.draw(); await nap(1500); const q = tiny(), z = Math.round(g.pad.y) + 5, floor = at(0, PAD.floor)[1];
+    A.crew = 1; pad.draw(); await nap(1500); const q = tiny(), z = Math.round(g.pad.zi) + 5, floor = at(0, PAD.floor)[1];
     fly(() => ({ x: at(70, 0)[0], y: floor, z: g.mode === "tall" ? 1.7 : 2.3 }), 1600); await nap(900);
     await Promise.all(crew.map(async (a, i) => { await nap((2 - i) * 620); a.x = at(PAD.room + 2, 0)[0]; a.y = floor; a.k = q * 0.82; a.b = 1; a.sp.el.style.visibility = ""; a.todo.push(walk(a, at(106, 0)[0], floor, { b: 0, z, v: 125, clip: { x: at(PAD.room + 1, 0)[0], y: floor - 60 * g.s, w: 84 * g.s, h: 80 * g.s } })); await done(a); a.sp.el.style.visibility = "hidden"; }));
     const car = div("car"), [cx, y0] = at(136, 20), [, y1] = at(136, PAD.floor + 4); car.style.cssText = `left:${cx - 8 * g.s}px;top:0;width:${16 * g.s}px;height:${20 * g.s}px;z-index:${z}`;

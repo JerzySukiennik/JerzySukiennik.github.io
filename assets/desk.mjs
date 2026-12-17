@@ -1,7 +1,8 @@
 /* Gzowo Labs: the whole plot on one screen, one window at a time that grows out of the building you clicked, sections in the bar below. */
 
 import * as V from "/assets/views.mjs";
-import { layoutScene, paintGround, SPRITES } from "/assets/scene.mjs";
+import { layoutScene, paintGround, bendCss } from "/assets/scene.mjs";
+import { MAP } from "/assets/map.mjs";
 import { LOCAL, DB, calm, emit, store, pick } from "/assets/util.mjs";
 import { createLife } from "/assets/life.mjs";
 import { createPad } from "/assets/pad.mjs";
@@ -9,11 +10,11 @@ import { createPad } from "/assets/pad.mjs";
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s);
 const desk = $("#desk"), world = $("#world"), stage = $("#stage"), props = $("#props"), ground = $("canvas.ground"), wins = $("#wins"), startMenu = $("#start-menu"), startBtn = $("[data-start]"), far = document.createElement("div");
 const HOME = desk.dataset.title;
-let geo = null, ctx = null, ctxP = null, from = null, mural = null, muralP = null, painting = false, sizeT = 0, lastSize = "";
+let geo = null, ctx = null, ctxP = null, from = null, mural = null, muralP = null, painting = false, sizeT = 0, lastSize = "", map = MAP;
 
 const data = () => ctx ? Promise.resolve(ctx) : ctxP || (ctxP = fetch(desk.dataset.src).then((r) => r.json()).then((d) => (ctx = d)));
 const isTall = () => innerWidth < 760 || (innerWidth < innerHeight && innerWidth < 1000);
-const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(z ?? b.y + b.h)}`; };
+const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(z ?? b.zi ?? b.y + b.h)}`; };
 
 const wallEl = $(".spot-wall");
 world.insertBefore(wallEl, stage);
@@ -25,28 +26,32 @@ const mods = {};
 const load = (name) => mods[name] || (mods[name] = import(`/assets/${name}.mjs`).then((m) => { const x = m.create({ world, stage, desk: api, data }); if (geo && x.layout) x.layout(geo); x.ok = true; mods[name].value = x; return x; }).catch((e) => { delete mods[name]; throw e; }));
 const run = (name, fn = "open", ...a) => load(name).then((m) => m[fn](...a)).catch(() => toast("That did not load. Check your connection and try again."));
 const life = createLife({ world, stage });
+$(".logo").addEventListener("click", (e) => { const l = e.currentTarget; l.classList.add("again"); void l.offsetWidth; l.classList.remove("again"); });
 window.gzLoad = load; window.gzRipple = life.ripple;
+if (LOCAL && window.frameElement) window.gzEdit = { set(m, o = {}) { map = m; layout(o); }, geo: () => geo, isTall };
 
-function layout() {
+/* live is only for the map editor: things move at once, the ground and the characters follow when asked */
+function layout(live) {
   const phone = isTall(), key = innerWidth + "x" + (phone ? 0 : innerHeight) + phone;
-  if (key === lastSize) return;
+  if (key === lastSize && !live) return;
   lastSize = key;
   root.classList.toggle("tall", phone);
   const V0 = root.clientWidth || innerWidth;
-  geo = layoutScene(V0, innerHeight, phone);
+  geo = layoutScene(V0, innerHeight, phone, map);
   world.style.height = geo.H + "px";
   world.style.setProperty("--s", geo.s.toFixed(3));
-  paintGround(ground, geo);
+  if (!live || live.paint) paintGround(ground, geo);
   world.querySelectorAll(".spot[data-place]").forEach((el) => {
     const n = el.dataset.place, p = geo.pad;
-    if (n === "pad") box(el, { x: p.x, y: p.y - p.h, w: p.w, h: p.h }, p.y); else box(el, n === "wall" ? geo.wall : geo.places[n], n === "wall" ? 0 : undefined);
+    if (n === "pad") box(el, { x: p.x, y: p.y - p.h, w: p.w, h: p.h }, p.zi); else if (n === "wall") box(el, geo.wall, 0); else { const o = geo.places[n], keep = n === "billboard"; box(el, o); el.firstElementChild.style.transform = bendCss(o, !keep); if (keep) el.querySelector(".spr").style.transform = o.flip ? "scaleX(-1)" : ""; }
   });
   pad.layout(geo); wallEl.style.setProperty("--u", (geo.wall.h / 147).toFixed(4));
-  const prop = (o) => { const im = new Image(o.w, o.h); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = o.flip ? "prop flip" : "prop"; im.loading = phone ? "lazy" : "eager"; im.src = `/assets/map/${o.sprite}.webp`; box(im, o); return im; };
-  props.replaceChildren(...geo.props.map(prop));
-  far.replaceChildren(...geo.far.map(prop));
+  /* pictures that stay are kept, so nothing blinks */
+  const fill = (host, list) => { list.forEach((o, i) => { const src = `/assets/map/${o.sprite}.webp`; let im = host.children[i]; if (!im) { im = new Image(); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = "prop"; im.loading = phone ? "lazy" : "eager"; host.append(im); } if (im.getAttribute("src") !== src) im.src = src; box(im, o); im.style.transform = bendCss(o); }); while (host.children.length > list.length) host.lastElementChild.remove(); };
+  fill(props, geo.props); fill(far, geo.far);
+  if (live && !live.all) return;
   life.layout(geo);
-  root.classList.add("laid");
+  if (!live || live.paint) root.classList.add("laid");
   Object.values(mods).forEach((m) => m.value && m.value.layout && m.value.layout(geo));
   if (mural) mural.resize();
 }
@@ -245,17 +250,21 @@ function visit() {
 }
 const idle = (fn, ms) => setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(fn, { timeout: 2000 }), ms);
 
-layout();
+layout({ all: true });
 const first = $(".win[data-route]:not([hidden])", wins);
 if (first) root.classList.add("has-win");
-addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(layout, 100); });
-const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
-Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {
-  root.classList.add("ready");
-  idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1" && !calm) load("jurek"); }, 250);
-  idle(() => load("billboard"), 900);
-  idle(visit, 2500);
-  idle(() => wallMod().then(() => idle(() => !painting && mural.warm(), 300)).catch(() => {}), 7000);
-  if (location.hash === "#guestbook") run("book");
+addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(() => layout(), 100); });
+/* the ground is painted in a task of its own, so the page answers sooner */
+setTimeout(() => {
+  paintGround(ground, geo); root.classList.add("laid");
+  const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
+  Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+    root.classList.add("ready");
+    idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1" && !calm) load("jurek"); }, 250);
+    idle(() => load("billboard"), 900);
+    idle(visit, 2500);
+    idle(() => wallMod().then(() => idle(() => !painting && mural.warm(), 300)).catch(() => {}), 7000);
+    if (location.hash === "#guestbook") run("book");
+  });
 });
 wallEl.addEventListener("pointerenter", () => wallMod().catch(() => {}), { once: true });

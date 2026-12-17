@@ -19,7 +19,7 @@ function onto(w, h, q) {
 export function create({ stage, desk }) {
   const spot = stage.querySelector('[data-place="billboard"]'), tv = document.createElement("span"), v = document.createElement("video");
   tv.className = "tv"; tv.dataset.tv = ""; v.muted = v.loop = v.playsInline = true; v.preload = "none"; v.tabIndex = -1; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
-  tv.append(v); spot.insertBefore(tv, spot.querySelector(".lb"));
+  tv.append(v); spot.querySelector(".art").append(tv);
   /* the loop on the billboard is all films one after another, so the clock says which one is on */
   const onNow = () => { let t = v.currentTime || 0, i = 0; while (i < FILMS.length - 1 && t > FILMS[i].d) t -= FILMS[i++].d; return [i, t]; };
   let seen = false, hold = false, now = -1, el = null;
@@ -48,5 +48,5 @@ export function create({ stage, desk }) {
     }
     play(el, i, t);
   }
-  return { open, layout(g) { const b = g.places.billboard; tv.style.transform = onto(320, 180, SCREEN.map(([x, y]) => [x * b.w, y * b.h])); run(); } };
+  return { open, layout(g) { const b = g.places.billboard; tv.style.transform = onto(320, 180, (b.flip ? [1, 0, 3, 2].map((i) => [1 - SCREEN[i][0], SCREEN[i][1]]) : SCREEN).map(([x, y]) => [x * b.w, y * b.h])); run(); } };
 }
