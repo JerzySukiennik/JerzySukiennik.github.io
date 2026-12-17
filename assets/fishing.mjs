@@ -64,7 +64,7 @@ function pickFish() {
 
 
 export function create({ stage, desk }) {
-  let g = null, state = "idle", run = 0, float = null, line = null, tip = null, at = [0, 0], raf = 0, hooked = null;
+  let g = null, state = "idle", run = 0, float = null, line = null, tip = null, at = [0, 0], raf = 0, hooked = null, mod = null;
   const jurek = () => import("/assets/jurek.mjs").then(() => window.gzLoad("jurek"));
   const put = (cls) => { const e = document.createElement("i"); e.className = cls; stage.append(e); return e; };
 
@@ -84,10 +84,11 @@ export function create({ stage, desk }) {
     if (state !== "idle") return;
     const me = ++run, J = await jurek().catch(() => null);
     desk.close();
-    if (!J) return;
+    if (!J) return; mod = J;
     J.set(true); state = "walking";
     await J.ready;
     if (!(await J.walkToDock()) || me !== run) { if (me === run) state = "idle"; return; }
+    for (let left = 2; left--; ) {
     state = "casting";
     tip = await J.cast();
     if (me !== run) return;
@@ -102,12 +103,20 @@ export function create({ stage, desk }) {
     state = "bite"; float.classList.add("bite"); window.gzRipple(at[0], at[1], 70 * g.s); emit("gz:bite");
     const ok = await new Promise((res) => { hooked = res; setTimeout(() => res(false), 1400); });
     if (me !== run) return;
-    if (!ok) { clear(); emit("gz:fish", "miss"); return; }
+    /* after a miss the line comes in, he sighs and tries once more by himself, then walks back */
+    if (!ok) { emit("gz:fish", "miss"); float.classList.remove("bite"); await fly(at.slice(), tip(), 300, g.person * 0.25); if (me !== run) return; clear(); await wait(700); if (me !== run) return; if (left) continue; J.leaveDock(); return; }
     window.gzRipple(at[0], at[1], 80 * g.s);
     await fly(at.slice(), tip(), 420, g.person * 0.5);
-    clear(); show(pickFish());
+    clear(); show(pickFish()); return;
+    }
   }
-  document.addEventListener("pointerdown", (e) => { if (state === "bite") { e.preventDefault(); e.stopPropagation(); hooked(true); } }, true);
+  /* any other wish ends the fishing */
+  function cancel() { if (state === "idle" && !float) { if (mod) mod.leaveDock(); return; } run++; clear(); if (mod) mod.leaveDock(); }
+  document.addEventListener("pointerdown", (e) => {
+    if (state !== "bite" || desk.isOpen()) return; e.preventDefault(); e.stopPropagation(); hooked(true);
+    const eat = (c) => { c.preventDefault(); c.stopPropagation(); }; addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, true), 400);
+  }, true);
+  addEventListener("gz:open", (e) => { if (e.detail !== "fishing" && state !== "idle") cancel(); });
 
   function say(body, again) {
     const el = desk.open({ id: "fishing", title: "Fishing", cls: "w-dialog", body: "<div></div>" });
@@ -160,5 +169,5 @@ export function create({ stage, desk }) {
       : list.map((v, i) => `<tr><td>${i + 1}.</td><td>${esc(v.n)}</td><td>${esc(name(v.s))}</td><td>${v.c} cm</td></tr>`).join("");
   }
 
-  return { start, layout(geo) { g = geo; run++; clear(); } };
+  return { start, cancel, layout(geo) { g = geo; run++; clear(); } };
 }

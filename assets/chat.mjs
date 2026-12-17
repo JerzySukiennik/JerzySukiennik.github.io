@@ -51,5 +51,5 @@ export function create({ stage, desk }) {
   function shut() { if (!box || box.hidden) return; btn.setAttribute("aria-expanded", "false"); if (calm) { box.hidden = true; return; } box.animate(K().reverse(), { duration: 180, easing: "ease-in" }).finished.then(() => { box.hidden = true; }).catch(() => {}); }
   addEventListener("gz:wall", (e) => { if (e.detail) shut(); });
   addEventListener("gz:open", () => { if (innerWidth < 1100) shut(); });
-  return { toggle() { box && !box.hidden ? shut() : open(); }, open, layout(geo) { g = geo; if (sp) place(); if (box && !box.hidden) shut(); } };
+  return { isOpen: () => !!box && !box.hidden, close: shut, toggle() { box && !box.hidden ? shut() : open(); }, open, layout(geo) { g = geo; if (sp) place(); if (box && !box.hidden) shut(); } };
 }

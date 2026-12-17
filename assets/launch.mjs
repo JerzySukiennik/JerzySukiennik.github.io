@@ -2,7 +2,7 @@
    The booster lifts the ship out of sight, flies back and is caught by the tower, then the ship falls in on its belly, flips, is caught and stacked again.
    Only then does the crew come down and walk home. The camera follows the people, pulls back for the flight and returns. */
 
-import { DB, PLOT, LOCAL, R, clamp, emit, wait, calm } from "/assets/util.mjs";
+import { DB, PLOT, LOCAL, R, clamp, emit, wait, calm, store } from "/assets/util.mjs";
 import { PAD } from "/assets/scene.mjs";
 import { Sprite, sheet } from "/assets/sprite.mjs";
 
@@ -20,8 +20,9 @@ export function create({ stage, world, desk }) {
   const pad = desk.pad, A = pad.R, html = document.documentElement;
   let g = null, busy = false, skip = false, cv = null, c = null, k = 2, oy = 0, P = [], jets = [], raf = 0, last = 0, shake = 0, sounds = {}, crew = [], cam = { x: 0, y: 0, z: 1 }, live = 0;
   const div = (cls, host = stage) => { const e = document.createElement("i"); e.className = cls; host.append(e); return e; };
-  const sound = (n, vol = 0.6, loop = false) => { try { const a = sounds[n] || (sounds[n] = new Audio(`/assets/sfx/${n}.mp3`)); a.volume = vol; a.loop = loop; a.currentTime = 0; a.play().catch(() => {}); return a; } catch (e) { return null; } };
+  const sound = (n, vol = 0.6, loop = false) => { if (store("gzowoQuiet") === "1") return null; try { const a = sounds[n] || (sounds[n] = new Audio(`/assets/sfx/${n}.mp3`)); a.volume = vol; a.loop = loop; a.currentTime = 0; a.play().catch(() => {}); return a; } catch (e) { return null; } };
   const hush = (n, ms = 600) => { const a = sounds[n]; if (!a || a.paused) return; const v = a.volume, t0 = performance.now(); (function f() { const u = (performance.now() - t0) / ms; if (u >= 1) { a.pause(); return; } a.volume = v * (1 - u); requestAnimationFrame(f); })(); };
+  addEventListener("gz:quiet", () => Object.keys(sounds).forEach((n) => hush(n, 200)));
   const dead = () => live !== run; let run = 0;
   const tween = (ms, f) => new Promise((res) => { const t0 = performance.now(), me = live; (function s(n) { if (me !== live) return res(); const u = clamp((n - t0) / ms); f(u); u < 1 ? requestAnimationFrame(s) : res(); })(t0); });
   const nap = async (ms) => { const t = performance.now(); while (performance.now() - t < ms && !skip) await wait(30); };

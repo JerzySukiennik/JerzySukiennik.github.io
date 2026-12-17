@@ -1006,7 +1006,7 @@ export function createMural(el, opts) {
       t.c.drawImage(j.back, 0, 0);
       reset(t.c);
       t.last = j.list.length ? j.list[j.list.length - 1].id : "";
-      if (!t.shown && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; if ([...tiles.values()].every((q) => q.shown)) { const im = el.parentNode.querySelector("img.spr"); if (im) im.src = "/assets/wall/bare.webp"; el.style.opacity = 1; } }
+      if (!t.shown && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; if ([...tiles.values()].every((q) => q.shown)) { const im = el.parentNode.querySelector("img.spr"); const n = new Image(); n.src = "/assets/wall/bare.webp"; n.decode().then(() => { if (im) im.src = n.src; el.style.opacity = 1; }).catch(() => {}); } }
       if (t.dirty) redraw(t);
     }
     pumpRaf = busy || [...tiles.values()].some((t) => t.job) ? requestAnimationFrame(pump) : 0;
@@ -3225,7 +3225,7 @@ export function createMural(el, opts) {
     warm() { if (!chrome) build(); wallArt(-1); wallArt(0); (window.requestIdleCallback || setTimeout)(() => wallArt(1)); },
     enter(p = 0) {
       if (!chrome) build();
-      chrome.hidden = false; chrome.style.visibility = ""; chrome.classList.remove("in"); void chrome.offsetWidth; chrome.classList.add("in"); active = true; made = 0; said = "";
+      chrome.hidden = false; chrome.classList.remove("out"); chrome.style.visibility = ""; chrome.classList.remove("in"); void chrome.offsetWidth; chrome.classList.add("in"); active = true; made = 0; said = "";
       view.hidden = false;
       Z = 1; k0 = 0;
       place();
@@ -3269,8 +3269,8 @@ export function createMural(el, opts) {
       if (colPop) colPop.hidden = true;
       sampling = false;
       closeBox();
-      if (chrome) chrome.hidden = true;
-      if (view) { view.hidden = true; view.classList.remove("on"); view.style.cursor = ""; }
+      /* the tools slide away and the picture fades into the camera move */
+      if (chrome) { const gone = () => { if (active) return; chrome.hidden = true; if (view) view.hidden = true; }; if (view) { view.classList.remove("on"); view.style.cursor = ""; } chrome.classList.add("out"); setTimeout(() => { chrome.classList.remove("out"); gone(); }, 240); }
       shown.forEach((t) => t.el.remove());
       lod.forEach((t, k) => { const keep = shown.has(t) && t.ready && !t.job && !t.dirty; t.job = null; if (!keep) { t.ready = false; lod.delete(k); } });
       shown = new Set();

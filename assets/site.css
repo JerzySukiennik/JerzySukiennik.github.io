@@ -69,11 +69,13 @@ html.tall [data-place=arcade] .lb{top:-40px}html.tall [data-place=pad] .lb{left:
 .fish{animation:leap .84s linear forwards}@keyframes leap{0%{transform:translate(0,0) scaleX(calc(var(--d)*-1)) rotate(40deg)}50%{transform:translate(calc(var(--l)/2),calc(var(--j)*-1)) scaleX(calc(var(--d)*-1)) rotate(0);animation-timing-function:ease-in}100%{transform:translate(var(--l),0) scaleX(calc(var(--d)*-1)) rotate(-40deg)}}
 .splash{border:2px solid #e6f6ff;border-radius:50%;animation:ring .85s ease-out forwards;pointer-events:none}@keyframes ring{from{transform:scale(.2)}to{transform:scale(1.25);opacity:0}}
 .say{left:0;top:0;z-index:9000;max-width:220px;padding:6px 11px 7px;background:#fff;box-shadow:0 0 0 2px var(--ink),0 5px 0 -1px rgba(43,29,46,.3);font-size:14px;line-height:1.35;pointer-events:none;visibility:hidden}
-.say.on{visibility:visible;animation:pop .2s ease-out}@keyframes pop{from{opacity:0}}
+.say{opacity:0;scale:.9;transform-origin:var(--tail,22px) 100%;transition:opacity .14s,scale .14s,visibility 0s .14s}.say.on{visibility:visible;opacity:1;scale:1;transition:opacity .16s,scale .22s cubic-bezier(.2,.9,.25,1),visibility 0s}
 .say::after{content:"";position:absolute;left:calc(var(--tail,22px) - 6px);top:calc(100% - 4px);width:10px;height:10px;background:#fff;box-shadow:2px 2px 0 0 var(--ink);transform:rotate(45deg);clip-path:polygon(0 100%,100% 0,130% 130%)}
 .tag{position:absolute;padding:1px 7px;background:var(--tip);box-shadow:0 0 0 2px var(--ink);font-size:13px;white-space:nowrap;pointer-events:none;transform:translateX(-50%)}
 .pet{pointer-events:auto;position:absolute;left:0;top:0;padding:0;border:0;background:none;transition:transform 0s linear}
-.pet-e{position:absolute;left:50%;bottom:100%;width:calc(var(--k)*7px);height:calc(var(--k)*7px);margin:0 0 2px calc(var(--k)*-3.5px);background:var(--e) center/contain no-repeat;image-rendering:pixelated;opacity:0;pointer-events:none}.pet-e.on{opacity:1}
+.pet-e{position:absolute;left:50%;bottom:100%;width:calc(var(--k)*7px);height:calc(var(--k)*7px);margin:0 0 2px calc(var(--k)*-3.5px);background:var(--e) center/contain no-repeat;image-rendering:pixelated;opacity:0;pointer-events:none;transition:opacity .3s}.pet-e.on{opacity:1;transition:opacity .08s;animation:heart .22s cubic-bezier(.2,.8,.3,1.2),float 1.6s ease-out forwards}@keyframes heart{from{scale:.4}}@keyframes float{to{translate:0 -12px}}
+.pet>.say{top:auto;bottom:calc(100% + 10px);width:max-content}.pet>.tag{left:50%;top:calc(100% + 2px);opacity:0;translate:0 4px;transition:opacity .12s,translate .12s}@media (hover:hover){.pet:hover>.tag{opacity:1;translate:0 0}}
+.pet.is-hop .beast{animation:hop .42s cubic-bezier(.2,.8,.3,1)}@keyframes hop{20%{scale:1.06 .9}55%{translate:0 -14%;scale:.96 1.05}85%{translate:0 0;scale:1.04 .95}}
 .float{left:0;top:0;width:9px;height:12px;margin:-6px 0 0 -4px;background:center/100% 100%;z-index:8000;pointer-events:none}.float.nib{animation:nib .35s}.float.bite{animation:bite .2s infinite}@keyframes nib{50%{translate:0 4px}}@keyframes bite{0%,100%{translate:0 5px}50%{translate:0 12px}}
 .line{z-index:7999;height:1.5px;background:#f6fbff;transform-origin:0 50%;pointer-events:none}
 
@@ -208,4 +210,10 @@ html.painting .logo{opacity:0}html.painting .lb{opacity:0!important}html.paintin
 .start-m{left:10px;right:10px;width:auto}.menu-b{right:12px;top:12px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
-.pet.is-left .beast{transform:scaleX(-1)}
+.pet.is-left .beast{transform:scaleX(-1);transform-origin:50% 50%}
+/* a press gives way while it is held and springs back when let go */
+.spot>.art,.spot>.pad,.robot>.act{transform-origin:50% 100%;transition:scale .38s linear(0,.12,.45,.82,1.06,1.1,1.05,1,.99,1)}
+.spot:not(.still):active>.art,.spot:active>.pad,.robot:active>.act{scale:1.015 .965;transition:scale 90ms ease-out}
+.cap{transition:scale .3s cubic-bezier(.2,1.4,.4,1)}.cap:active{scale:1 .62;transition:scale 70ms ease-out}
+.btn:active,.tb-x:active,.finder button:active{transform:translateY(2px)}.menu-b{transition:transform .08s,opacity .25s}
+.win.is-out{pointer-events:none}

@@ -27,6 +27,7 @@ const cdnVideo = (url) => url.replace("/video/upload/", "/video/upload/f_mp4,q_a
 const cdnPoster = (url) => url.replace("/video/upload/", "/video/upload/so_1,w_720,f_jpg/").replace(/\.(mov|mp4)$/i, "") + ".jpg";
 
 const ICONS = {
+  sound: ["................", ".......kk.......", "......kak...k...", ".....kaak....k..", ".kkkkkaak..k..k.", ".kaaaaaak...k.k.", ".kaaaaaak...k.k.", ".kaaaaaak...k.k.", ".kaaaaaak...k.k.", ".kaaaaaak...k.k.", ".kkkkkaak..k..k.", ".....kaak....k..", "......kak...k...", ".......kk.......", "................", "................"],
   film: ["................", "kkkkkkkkkkkkkkkk", "kwkwkwkwkwkwkwkk", "kkkkkkkkkkkkkkkk", "kaaaaaaaaaaaaaak", "kaaaaaawaaaaaaak", "kaaaaaawwaaaaaak", "kaaaaaawwwaaaaak", "kaaaaaawwwwaaaak", "kaaaaaawwwaaaaak", "kaaaaaawwaaaaaak", "kaaaaaawaaaaaaak", "kaaaaaaaaaaaaaak", "kkkkkkkkkkkkkkkk", "kwkwkwkwkwkwkwkk", "kkkkkkkkkkkkkkkk"],
   rocket: [".......kk.......", "......kaak......", ".....kaaaak.....", ".....kwwwwk.....", ".....kwbbwk.....", ".....kwbbwk.....", ".....kwwwwk.....", ".....kwwwwk.....",
     "....kkwwwwkk....", "...kakwwwwkak...", "..kaakwwwwkaak..", "..kaakkkkkkaak..", "..kkk.kcck.kkk..", "......kcck......", ".......cc.......", "................"],
@@ -186,7 +187,7 @@ ${item('href="#" data-open="reviews"', "star", "Reviews")}
 ${item('href="#" data-open="about"', "computer", "About Gzowo Labs")}
 ${item(`href="mailto:${esc(ctx.site.email)}"`, "mail", "E-mail me")}
 ${item(`href="${esc(ctx.site.github)}" target="_blank" rel="noopener"`, "floppy", "Source code")}
-${item('href="#" data-mascot', "person", "Walking Jurek", "<em data-mascot-on>on</em>")}
+${item('href="#" data-mascot', "person", "Walking Jurek", "<em data-mascot-on>on</em>")}${item('href="#" data-sound', "sound", "Sound", "<em data-sound-on>on</em>")}
 </ul></div>`;
 }
 

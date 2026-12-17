@@ -95,24 +95,25 @@ function make(spec, dynamic = true) {
   wins.append(el);
   return el;
 }
-function origin(el) {
-  const r = from && from.isConnected ? from.getBoundingClientRect() : null;
-  from = null;
-  const b = el.getBoundingClientRect();
-  return r && r.width ? [r.left + r.width / 2 - b.left - b.width / 2, r.top + r.height / 2 - b.top - b.height / 2, Math.max(0.12, Math.min(0.9, r.width / b.width))] : [0, 26, 0.96];
-}
-const SPRING = CSS.supports("transition-timing-function", "linear(0,1)") ? "linear(0,.009,.035,.141,.281,.43,.565,.68,.773,.843,.894,.93,.954,.971,.982,.989,.994,.998,1)" : "cubic-bezier(.2,.9,.25,1)";
+/* a window grows out of its building and goes back into it, and can be turned round at any moment from where it is */
+const toSrc = (el, src) => { const r = src && src.isConnected ? src.getBoundingClientRect() : null, b = el.getBoundingClientRect(); return r && r.width && b.width ? `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top + r.height / 2 - b.top - b.height / 2}px) scale(${Math.max(0.45, Math.min(0.9, r.width / b.width))})` : "translate(0px,26px) scale(.96)"; };
+const asIs = (el) => { const c = getComputedStyle(el); return { transform: c.transform === "none" ? "translate(0px,0px) scale(1)" : c.transform, opacity: +c.opacity }; };
+const SPRING = CSS.supports("transition-timing-function", "linear(0,1)") ? "linear(0,.05,.159,.287,.414,.528,.627,.708,.775,.827,.868,.9,.925,.944,.958,.969,.977,.983,.987,.991,.993,.995,.996,.997,1)" : "cubic-bezier(.2,.9,.25,1)";
 function show(el) {
-  const old = current();
+  const old = current(), src = from; from = null;
   if (old === el) return el;
+  const turned = el.classList.contains("is-out") ? asIs(el) : null;
   if (old) hide(old, true);
   el.hidden = false;
   el.classList.remove("is-out");
   root.classList.add("has-win");
-  const [x, y, s] = old ? [0, 14, 0.985] : origin(el);
   el.getAnimations().forEach((a) => a.cancel());
-  if (!calm) el.animate([{ transform: `translate(${x}px,${y}px) scale(${s})`, opacity: old ? 0 : 0.2 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }], { duration: old ? 300 : 460, easing: SPRING });
-  el.dataset.o = [x, y, s].join();
+  el._src = old && !(src && src.matches(".spot")) ? old._src : src || (turned ? el._src : null);
+  if (!calm) {
+    const a = turned || { transform: old ? "translate(0px,14px) scale(.985)" : toSrc(el, el._src), opacity: 0 };
+    el.animate([{ transform: a.transform }, { transform: "none" }], { duration: old ? 360 : 560, easing: SPRING });
+    el.animate([{ opacity: a.opacity }, { opacity: 1 }], { duration: 120, easing: "linear" });
+  }
   el.querySelector(".wb").scrollTop = el.dataset.top || 0;
   if (matchMedia("(hover:hover)").matches) el.setAttribute("tabindex", "-1"), el.focus({ preventScroll: true });
   emit("gz:open", el.dataset.win);
@@ -122,12 +123,15 @@ function hide(el, swap = false) {
   el.dataset.top = el.querySelector(".wb").scrollTop;
   el.querySelectorAll("video").forEach((v) => v.pause());
   const gone = () => { if (!el.classList.contains("is-out")) return; el.classList.remove("is-out"); if (el.dataset.dynamic && !el.dataset.win.startsWith("sec-")) el.remove(); else el.hidden = true; };
+  const a = asIs(el);
   el.classList.add("is-out");
-  if (!swap) { root.classList.remove("has-win"); }
+  if (!swap) root.classList.remove("has-win");
   emit("gz:close", el.dataset.win);
   if (calm) { gone(); return; }
-  const [x, y, s] = swap ? [0, 0, 1] : (el.dataset.o || "0,26,.96").split(",").map(Number);
-  el.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${x}px,${y}px) scale(${s})`, opacity: 0 }], { duration: swap ? 140 : 260, easing: "cubic-bezier(.4,0,.7,.2)", fill: "forwards" }).finished.then((a) => { gone(); a.cancel(); }).catch(() => {});
+  el.getAnimations().forEach((q) => q.cancel());
+  const to = swap ? "translate(0px,0px) scale(1)" : toSrc(el, el._src);
+  el.animate([{ opacity: a.opacity }, { opacity: a.opacity, offset: swap ? 0 : 0.4 }, { opacity: 0 }], { duration: swap ? 140 : 300, fill: "forwards" });
+  el.animate([{ transform: a.transform }, { transform: to }], { duration: swap ? 140 : 300, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" }).finished.then(() => { gone(); el.getAnimations().forEach((q) => q.cancel()); }).catch(() => {});
 }
 const title = (el) => { document.title = el && el.dataset.route ? el.getAttribute("aria-label") + " | Gzowo Labs" : HOME; };
 async function go(path, push = true) {
@@ -141,21 +145,25 @@ async function go(path, push = true) {
     el = winOf(spec.id) || make(spec);
   }
   show(el);
-  if (push && location.pathname !== path) history.pushState({}, "", path);
+  if (push && location.pathname !== path) history.pushState({ from: location.pathname }, "", path);
   title(el);
 }
 function close() {
   const c = current();
   if (!c) return;
+  const keys = c.contains(document.activeElement);
   hide(c);
-  if (c.dataset.route && location.pathname !== "/") history.pushState({}, "", "/");
+  if (location.pathname !== "/") { if (history.state && history.state.from === "/") history.back(); else history.replaceState({}, "", "/"); }
+  if (keys && c._src && c._src.isConnected) c._src.focus({ preventScroll: true });
   title(null);
 }
 addEventListener("popstate", () => go(location.pathname, false));
 
+/* a window without an address of its own must not keep the address of the one it replaces */
+const plain = () => { if (location.pathname !== "/") history.replaceState({}, "", "/"); };
 const api = {
   pad,
-  open(spec) { menu(false); return show(winOf(spec.id) || make(spec)); },
+  open(spec) { menu(false); plain(); return show(winOf(spec.id) || make(spec)); },
   find: winOf, close, go, isOpen: () => !!current(), painting: () => painting, geo: () => geo, toast: (t) => toast(t),
 };
 
@@ -166,6 +174,7 @@ async function extra(id) {
     const d = await data();
     el = id === "about" ? make({ id, title: "About Gzowo Labs", icon: "computer", cls: "w-small", body: V.aboutBody(d) }) : make({ id: "newest", title: "What is new", icon: "folder", cls: "w-explorer", body: V.newestBody(d) });
   }
+  plain();
   show(el);
 }
 
@@ -181,16 +190,19 @@ wins.addEventListener("pointerdown", (e) => {
 });
 
 /* start menu */
+let menuOpen = false;
 function menu(open) {
-  if (startMenu.hidden === !open) return;
+  if (open === menuOpen) return; menuOpen = open;
   startBtn.setAttribute("aria-expanded", String(open));
-  if (open) { startMenu.hidden = false; $("[data-mascot-on]").textContent = store("gzowoAvatarOff") === "1" ? "off" : "on"; }
-  startMenu.getAnimations().forEach((a) => a.cancel());
-  const K = [{ transform: "translateY(24px) scale(.96)", opacity: 0 }, { transform: "none", opacity: 1 }];
+  const a = startMenu.hidden ? { transform: "translateY(-14px) scale(.94)", opacity: 0 } : asIs(startMenu);
+  if (open) { startMenu.hidden = false; $("[data-mascot-on]").textContent = store("gzowoAvatarOff") === "1" ? "off" : "on"; $("[data-sound-on]").textContent = store("gzowoQuiet") === "1" ? "off" : "on"; }
+  startMenu.getAnimations().forEach((q) => q.cancel());
   if (calm) { startMenu.hidden = !open; return; }
-  const a = startMenu.animate(open ? K : K.slice().reverse(), { duration: open ? 320 : 130, easing: open ? SPRING : "ease-in" });
-  if (!open) a.finished.then(() => { startMenu.hidden = true; }).catch(() => {});
+  startMenu.animate([a, open ? { transform: "none", opacity: 1 } : { transform: "translateY(-10px) scale(.95)", opacity: 0 }], { duration: open ? 340 : 180, easing: open ? SPRING : "cubic-bezier(.4,0,.6,1)", fill: "forwards" }).finished.then((q) => { if (!open) startMenu.hidden = true; q.cancel(); }).catch(() => {});
 }
+/* the menu also closes when the click lands on something that keeps its clicks to itself, and arrows walk through it */
+document.addEventListener("click", (e) => { if (menuOpen && e.target.closest(".pet,.tv")) menu(false); }, true);
+startMenu.addEventListener("keydown", (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const L = [...startMenu.querySelectorAll("a,button")], i = L.indexOf(document.activeElement); L[(i + d + L.length) % L.length].focus(); });
 let toastT = 0;
 function toast(text) {
   let t = $(".toast");
@@ -202,12 +214,12 @@ function toast(text) {
 /* the wall: the camera moves in, the plot in front slides past it, then the tools arrive */
 const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs"), fetch(desk.dataset.snap).then((r) => r.json()).catch(() => null), css("/assets/wall.css")]).then(([m, snap]) => (mural = m.createMural($("[data-mural]"), { snap, onExit: leaveWall }), wallScene(), mural)).catch((e) => { muralP = null; throw e; }));
 const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
-let camA = null, wallP = 0;
+let camA = null, wallP = 0, entered = false;
 function camera(inward) {
   const w = geo.wall, hole = mural.hole(), f = mural.entry(hole, wallP), u = w.h / 147, face = { x: w.x + 2 * u, y: w.y + 13 * u, w: 400 * u };
-  const wr = world.getBoundingClientRect(), T = world.style.transform; world.style.transform = "none"; const base = world.getBoundingClientRect(); world.style.transform = T;
+  const base = desk.getBoundingClientRect();
   const s = (f.ppu * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
-  const fx = face.x + face.w * (wallP + 0.5), fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 620, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
+  const fx = face.x + face.w * (wallP + 0.5), fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 700, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
   [world, stage].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
   world.style.transformOrigin = "0 0"; stage.style.transformOrigin = `${fx}px ${fy}px`;
   const A = [{ transform: "none" }, { transform: to }], B = [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.45 }, { transform: "scale(2.6) translateY(90px)", opacity: 0 }];
@@ -227,16 +239,17 @@ async function enterWall(_, e) {
   emit("gz:wall", true);
   mural.warm();
   await camera(true).catch(() => {});
-  if (painting) mural.enter(wallP);
+  if (painting) { entered = true; mural.enter(wallP); }
 }
 const hitWall = (e) => e.target.closest && !!e.target.closest(".spot-wall");
 async function leaveWall() {
   if (!painting) return;
   painting = false;
-  const made = mural.made();
-  mural.exit();
-  await camera(false).catch(() => {});
-  camA.forEach((a) => a.cancel());
+  if (!mural) { root.classList.remove("painting", "to-wall"); return; }
+  const made = entered && mural.made();
+  if (entered) { mural.exit(); await camera(false).catch(() => {}); } else if (camA) { camA.forEach((a) => a.reverse()); await camA[0].finished.catch(() => {}); }
+  entered = false; if (painting) return;
+  if (camA) camA.forEach((a) => a.cancel());
   root.classList.remove("painting", "to-wall");
   emit("gz:wall", false);
   if (made) emit("gz:painted");
@@ -247,21 +260,22 @@ document.addEventListener("input", (e) => { if (e.target.matches("[data-search]"
 
 document.addEventListener("click", (e) => {
   const t = e.target, hit = (s) => t.closest(s);
-  if (!startMenu.hidden && !hit("#start-menu") && !hit("[data-start]")) { menu(false); if (!hit(".win,.spot")) return; }
+  if (menuOpen && !hit("#start-menu") && !hit("[data-start]")) { menu(false); if (!hit(".win,.spot")) return; }
   const plain = !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0, nav = hit("a[data-nav]");
-  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot"); if (from) poke(from); go(nav.pathname); return; }
+  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot"); if (from && !e.detail) poke(from); if (!from) from = hit(".card-i,.card,a"); go(nav.pathname); return; }
   const spot = hit(".spot:not(.still)");
-  if (spot) { from = spot; poke(spot); }
+  if (spot) { from = spot; if (!e.detail) poke(spot); }
   const act = [["[data-open]", (x) => extra2(x.dataset.open)], ["[data-wall]", enterWall], ["[data-book]", () => run("book")], ["[data-tv]", () => {}], ["[data-cinema]", () => run("billboard")], ["[data-fish]", () => run("fishing", "start")],
-    ["[data-launch]", (x) => { if (!calm) x.animate([{ transform: "none" }, { transform: "translateY(26%) scaleY(.62)" }, { transform: "translateY(26%) scaleY(.62)", offset: 0.6 }, { transform: "none" }], { duration: 420, easing: "ease-out" }); close(); run("launch", "go"); }], ["[data-robot]", () => run("chat", "toggle")], ["[data-finder]", (x) => run("finder", "toggle", x.closest(".win"))], ["[data-surprise]", () => data().then((d) => go(`/p/${pick(d.projects).slug}/`))],
-    ["[data-start]", () => menu(startMenu.hidden)], ["[data-close]", close], ["[data-rocket]", (x) => data().then((d) => { const r = d.rockets.fleet.find((q) => q.id === x.dataset.rocket); if (r) show(winOf("rocket-" + r.id) || make({ id: "rocket-" + r.id, sec: "rockets", title: r.name, cls: "w-project", back: ["/rockets/", "Rockets"], body: V.rocketBody(d, r.id) })); })],
+    ["[data-launch]", () => { close(); run("launch", "go"); }], ["[data-robot]", () => run("chat", "toggle")], ["[data-finder]", (x) => run("finder", "toggle", x.closest(".win"))], ["[data-surprise]", () => data().then((d) => go(`/p/${pick(d.projects).slug}/`))],
+    ["[data-start]", () => menu(!menuOpen)], ["[data-close]", close], ["[data-rocket]", (x) => data().then((d) => { const r = d.rockets.fleet.find((q) => q.id === x.dataset.rocket); if (r) show(winOf("rocket-" + r.id) || make({ id: "rocket-" + r.id, sec: "rockets", title: r.name, cls: "w-project", back: ["/rockets/", "Rockets"], body: V.rocketBody(d, r.id) })); })],
+    ["[data-sound]", () => { store("gzowoQuiet", store("gzowoQuiet") === "1" ? "0" : "1"); menu(false); emit("gz:quiet"); }],
     ["[data-mascot]", () => { const off = store("gzowoAvatarOff") === "1"; store("gzowoAvatarOff", off ? "0" : "1"); menu(false); run("jurek", "set", off); }]].find(([s]) => hit(s));
   if (act) { e.preventDefault(); const el = hit(act[0]); if (!hit("[data-start]")) menu(false); act[1](el, e); return; }
 });
 const extra2 = (id) => (id === "reviews" ? (menu(false), show(winOf("reviews"))) : extra(id));
 document.addEventListener("keydown", (e) => {
-  if (painting) return;
-  if (e.key === "Escape") { if (!startMenu.hidden) menu(false); else if (current()) close(); }
+  if (painting) { if (e.key === "Escape" && !entered) leaveWall(); return; }
+  if (e.key === "Escape") { if (menuOpen) menu(false); else if (mods.chat && mods.chat.value && mods.chat.value.isOpen && mods.chat.value.isOpen()) mods.chat.value.close(); else if (current()) close(); else if (mods.fishing && mods.fishing.value) mods.fishing.value.cancel(); }
   if (e.key === "/" && !e.target.closest("input,textarea")) { const s = current() && $("[data-search]", current()); if (s) { e.preventDefault(); s.focus(); } }
 });
 
@@ -274,6 +288,8 @@ function visit() {
   try { if (sessionStorage.getItem("gl-counted")) return; sessionStorage.setItem("gl-counted", "1"); } catch (e) {}
   fetch(DB + "/.json", { method: "PATCH", body: JSON.stringify({ hits: { ".sv": { increment: 1 } } }) }).catch(() => {});
 }
+/* heavy work waits until no window or menu is moving */
+const still = (fn) => (document.getAnimations().some((a) => a.playState === "running" && a.effect.target && a.effect.target.closest && a.effect.target.closest(".win,.start-m")) ? setTimeout(() => still(fn), 500) : idle(fn, 60));
 const idle = (fn, ms) => setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(fn, { timeout: 2000 }), ms);
 
 layout({ all: true });
@@ -289,7 +305,7 @@ setTimeout(() => {
     idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1" && !calm) load("jurek"); }, 250);
     idle(() => load("billboard"), 900);
     idle(visit, 2500);
-    idle(() => wallMod().then(() => idle(() => !painting && mural.warm(), 300)).catch(() => {}), 7000);
+    idle(() => still(() => wallMod().then(() => still(() => !painting && mural.warm())).catch(() => {})), 7000);
     if (location.hash === "#guestbook") run("book");
   });
 });

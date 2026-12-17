@@ -11,7 +11,7 @@ const BANG = pix([["..KKK..", "..KYK..", "..KYK..", "..KYK..", "..KKK..", "..KYK
 const PETS = [
   { key: "cat", name: "Beethoven", about: "Beethoven, the deaf white cat", sound: "meow", speed: 0.5, says: ["Meow.", "Mrrr.", "...", "Purr."] },
   { key: "dropsik", name: "Dropsik", about: "Dropsik, Jurek's dog", sound: "bark", speed: 1.15, says: ["Woof!", "Hau hau!", "*wags tail*"] },
-  { key: "kropka", name: "Kropka", about: "Kropka, the hangar guard dog", sound: "woof", speed: 0.9, says: ["Wuf!", "Grr. Just kidding.", "*guards the hangar*"] },
+  { key: "kropka", name: "Kropka", about: "Kropka, the launch pad guard dog", sound: "woof", speed: 0.9, says: ["Wuf!", "Grr. Just kidding.", "*guards the rocket*"] },
   { key: "goat", name: "Koza", about: "The goat from the Narew", sound: "baa", speed: 0.4, says: ["Meee!", "Mee.", "*chews*"] },
 ];
 const R = (a, b) => a + Math.random() * (b - a);
@@ -25,17 +25,13 @@ export function create({ stage: world }) {
     el.type = "button";
     el.className = "pet pet-" + def.key;
     el.setAttribute("aria-label", def.about + ", pet it");
-    el.innerHTML = `<i class="pet-e"></i>`;
+    el.innerHTML = `<i class="pet-e"></i><span class="tag">${def.name}</span>`;
     const P = { ...def, el, w: 50, h: 44, x: 0, y: 0, dir: 1, mode: "idle", t: 0, zone: null, home: null, busy: false, bub: null, sp: null };
     sheet(def.key).then((S) => { P.sp = new Sprite(S, el, "beast"); P.w = S.a.walk.w; P.h = S.a.walk.h - 3; if (g) { fit(P); place(P); pose(P, P.mode); } });
     world.append(el);
     return P;
   });
   const byKey = Object.fromEntries(list.map((P) => [P.key, P]));
-  const tag = document.createElement("span");
-  tag.className = "tag";
-  tag.hidden = true;
-  world.append(tag);
 
   function fit(P) { Object.assign(P.el.style, { width: P.w * k + "px", height: (P.h + 3) * k + "px" }); P.el.style.setProperty("--k", k * 1.7); if (P.sp) P.sp.scale(k); }
   setInterval(() => { if (document.hidden || document.documentElement.classList.contains("painting")) return; list.forEach((P) => P.sp && P.sp.step(0.09)); }, 90);
@@ -63,20 +59,18 @@ export function create({ stage: world }) {
       P.bub = document.createElement("div");
       P.bub.className = "say";
       P.bub.setAttribute("aria-hidden", "true");
-            world.append(P.bub);
+      P.el.append(P.bub);
     }
     P.bub.textContent = line;
     P.bub.classList.remove("on");
     void P.bub.offsetWidth;
     P.bub.classList.add("on");
-    const bw = P.bub.offsetWidth || 90, bh = P.bub.offsetHeight || 28, right = P.x - 14 + bw > g.W - 4;
-    P.bub.dataset.side = right ? "l" : "r";
-    P.bub.style.transform = `translate(${Math.round(right ? Math.max(4, P.x + 14 - bw) : Math.max(4, P.x - 14))}px,${Math.round(P.y - P.h * k - bh - 2)}px)`;
+    const right = P.x + 110 > g.W; P.bub.style.cssText = right ? "left:auto;right:50%;margin-right:-22px;--tail:calc(100% - 22px)" : "left:50%;margin-left:-22px";
     clearTimeout(P.bt);
     P.bt = setTimeout(() => P.bub.classList.remove("on"), ms);
   }
   function voice(P) {
-    if (!heard) return;
+    if (!heard || localStorage.getItem("gzowoQuiet") === "1") return;
     try {
       const a = sounds[P.sound] || (sounds[P.sound] = new Audio(`/assets/sfx/pets/${P.sound}.mp3`));
       a.volume = 0.5;
@@ -138,7 +132,9 @@ export function create({ stage: world }) {
     P.el.classList.remove("is-hop");
     void P.el.offsetWidth;
     P.el.classList.add("is-hop");
-    if (P.mode === "sleep" && !night) pose(P, "sit");
+    /* a petted animal stops where it really is and looks up for a moment */
+    if (P.mode === "walk" && !P.busy) { const m = new DOMMatrix(getComputedStyle(P.el).transform); P.x = m.e + (P.w * k) / 2; P.y = m.f + P.h * k; P.el.style.transitionDuration = "0s"; place(P); }
+    if (!P.busy && !night) { clearTimeout(P.t); pose(P, "sit"); P.t = setTimeout(() => idle(P), 2000); }
     if (P.key === "cat" && Math.random() < 0.5) { say(P, "...", 900); setTimeout(() => { emote(P, HEART); say(P, "Oh! Purr.", 1700); }, 950); }
     else { emote(P, HEART); say(P, P.says[Math.floor(Math.random() * P.says.length)], 1800); }
     dispatchEvent(new CustomEvent("gz:pet", { detail: P.key }));
@@ -152,15 +148,6 @@ export function create({ stage: world }) {
     const P = list.find((x) => x.el === b);
     if (P) pet(P);
   });
-  world.addEventListener("pointerover", (e) => {
-    const b = e.target.closest && e.target.closest(".pet");
-    if (!b) return;
-    const P = list.find((x) => x.el === b);
-    tag.textContent = P.name;
-    tag.hidden = false;
-    tag.style.cssText = `left:${Math.round(P.x)}px;top:${Math.round(P.y + 2)}px;z-index:${Math.round(P.y) + 1}`;
-  });
-  world.addEventListener("pointerout", (e) => { if (e.target.closest && e.target.closest(".pet")) tag.hidden = true; });
   addEventListener("pointerdown", () => { heard = true; }, { once: true });
 
   addEventListener("gz:fish", (e) => {
