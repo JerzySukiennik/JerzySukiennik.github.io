@@ -2,6 +2,7 @@
 
 import { esc, calm } from "/assets/util.mjs";
 import { SCREEN } from "/assets/scene.mjs";
+import { controls } from "/assets/player.mjs";
 
 const FILMS = [
   { id: "cube-breakers", name: "Cube Breakers", d: 24.6, tall: true, page: "/p/cube-breakers/" }, { id: "gzofajfus-4", name: "Gzofajfus 4", d: 50, tall: true }, { id: "arbuz-express", name: "Arbuz Express", d: 30.2, tall: true, page: "/p/arbuz-express/" },
@@ -16,31 +17,36 @@ function onto(w, h, q) {
 }
 
 export function create({ stage, desk }) {
-  const spot = stage.querySelector('[data-place="billboard"]'), v = document.createElement("video");
-  v.className = "screen"; v.muted = v.loop = v.playsInline = true; v.preload = "none"; v.tabIndex = -1; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
-  spot.insertBefore(v, spot.querySelector(".lb"));
-  let seen = false, hold = false, now = -1;
-  const run = () => { const go = seen && !hold && !document.hidden && !calm; if (go) { if (!v.src) v.src = "/assets/cinema/program.mp4"; v.play().then(() => v.classList.add("on")).catch(() => {}); } else v.pause(); };
+  const spot = stage.querySelector('[data-place="billboard"]'), tv = document.createElement("span"), v = document.createElement("video");
+  tv.className = "tv"; tv.dataset.tv = ""; v.muted = v.loop = v.playsInline = true; v.preload = "none"; v.tabIndex = -1; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
+  tv.append(v); spot.insertBefore(tv, spot.querySelector(".lb"));
+  /* the loop on the billboard is all films one after another, so the clock says which one is on */
+  const onNow = () => { let t = v.currentTime || 0, i = 0; while (i < FILMS.length - 1 && t > FILMS[i].d) t -= FILMS[i++].d; return [i, t]; };
+  let seen = false, hold = false, now = -1, el = null;
+  controls(v, tv, { small: true, label: () => FILMS[onNow()[0]].name, onOpen: () => { spot.animate([{ transform: "none" }, { transform: "scale(1.02,.955)", offset: 0.28 }, { transform: "scale(.99,1.025)", offset: 0.62 }, { transform: "none" }], { duration: 340, easing: "ease-out" }); open(); } });
+  tv.addEventListener("click", (e) => { if (!matchMedia("(hover:hover)").matches && !e.target.closest("[data-pl]")) tv.classList.toggle("show"); });
+  const run = () => { const go = seen && !hold && !document.hidden && !calm && !v.dataset.held; if (go) { if (!v.src) v.src = "/assets/cinema/program.mp4"; v.play().then(() => tv.classList.add("on")).catch(() => {}); } else if (!v.paused) v.pause(); };
   new IntersectionObserver((l) => { seen = l[0].isIntersecting; run(); }).observe(spot);
   document.addEventListener("visibilitychange", run);
   addEventListener("gz:wall", (e) => { hold = e.detail; run(); });
-  addEventListener("gz:open", () => { hold = true; run(); });
-  addEventListener("gz:close", () => { hold = desk.isOpen(); run(); });
+  addEventListener("gz:open", (e) => { if (e.detail === "films") { hold = true; run(); } });
+  addEventListener("gz:close", (e) => { if (e.detail === "films") { hold = false; run(); } });
 
-  function play(el, i) {
+  function play(el, i, from = 0) {
     const f = FILMS[i], p = el.querySelector("video"); now = i;
-    p.classList.toggle("tall", !!f.tall); p.poster = `/assets/cinema/${f.id}.jpg`; p.src = `/assets/cinema/${f.id}.mp4`; p.play().catch(() => {});
+    p.classList.toggle("tall", !!f.tall); p.poster = `/assets/cinema/${f.id}.jpg`; p.src = `/assets/cinema/${f.id}.mp4`; p.addEventListener("loadedmetadata", () => { if (from > 1 && from < p.duration - 2) p.currentTime = from; p.play().catch(() => {}); }, { once: true });
     el.querySelector(".film-now").innerHTML = `<b>${esc(f.name)}</b>${f.page ? `<a class="btn" href="${f.page}" data-nav>Open the project</a>` : ""}`;
     el.querySelectorAll("[data-film]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.film === i)));
   }
-  return {
-    open() {
-      const old = desk.find("films"), el = desk.open({ id: "films", title: "Films", icon: "film", cls: "w-films", body: `<div class="films"><div class="film-stage"><video controls playsinline preload="metadata"></video></div><p class="film-now"></p><div class="film-list">${FILMS.map((f, i) => `<button type="button" data-film="${i}" aria-pressed="false"><img src="/assets/cinema/${f.id}.jpg" alt="" width="128" height="72" loading="lazy"><b>${esc(f.name)}</b><em>${clock(f.d)}</em></button>`).join("")}</div></div>` });
-      if (old === el) return;
+  function open() {
+    const [i, t] = onNow(), old = desk.find("films");
+    el = desk.open({ id: "films", title: "Films", icon: "film", cls: "w-films", body: `<div class="films"><div class="film-stage"><video playsinline preload="metadata"></video></div><p class="film-now"></p><div class="film-list">${FILMS.map((f, n) => `<button type="button" data-film="${n}" aria-pressed="false"><img src="/assets/cinema/${f.id}.jpg" alt="" width="128" height="72" loading="lazy"><b>${esc(f.name)}</b><em>${clock(f.d)}</em></button>`).join("")}</div></div>` });
+    if (old !== el) {
+      const p = el.querySelector("video"), next = () => play(el, (now + 1) % FILMS.length);
+      controls(p, el.querySelector(".film-stage"), { onNext: next }); p.addEventListener("ended", next);
       el.addEventListener("click", (e) => { const b = e.target.closest("[data-film]"); if (b) play(el, +b.dataset.film); });
-      el.querySelector("video").addEventListener("ended", () => play(el, (now + 1) % FILMS.length));
-      play(el, 0);
-    },
-    layout(g) { const b = g.places.billboard; v.style.transform = onto(320, 180, SCREEN.map(([x, y]) => [x * b.w, y * b.h])); run(); },
-  };
+    }
+    play(el, i, t);
+  }
+  return { open, layout(g) { const b = g.places.billboard; tv.style.transform = onto(320, 180, SCREEN.map(([x, y]) => [x * b.w, y * b.h])); run(); } };
 }

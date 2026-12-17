@@ -4,9 +4,10 @@ import * as V from "/assets/views.mjs";
 import { layoutScene, paintGround, SPRITES } from "/assets/scene.mjs";
 import { LOCAL, DB, calm, emit, store, pick } from "/assets/util.mjs";
 import { createLife } from "/assets/life.mjs";
+import { createPad } from "/assets/pad.mjs";
 
 const root = document.documentElement, $ = (s, e = document) => e.querySelector(s);
-const desk = $("#desk"), world = $("#world"), stage = $("#stage"), props = $("#props"), ground = $("canvas.ground"), wins = $("#wins"), startMenu = $("#start-menu"), startBtn = $("[data-start]"), clock = $("[data-clock]");
+const desk = $("#desk"), world = $("#world"), stage = $("#stage"), props = $("#props"), ground = $("canvas.ground"), wins = $("#wins"), startMenu = $("#start-menu"), startBtn = $("[data-start]"), far = document.createElement("div");
 const HOME = desk.dataset.title;
 let geo = null, ctx = null, ctxP = null, from = null, mural = null, muralP = null, painting = false, sizeT = 0, lastSize = "";
 
@@ -16,6 +17,8 @@ const box = (el, b, z) => { el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b
 
 const wallEl = $(".spot-wall");
 world.insertBefore(wallEl, stage);
+far.className = "far"; far.setAttribute("aria-hidden", "true"); world.insertBefore(far, wallEl);
+const pad = createPad($("[data-place=pad]"));
 
 /* lazily loaded parts */
 const mods = {};
@@ -29,17 +32,19 @@ function layout() {
   if (key === lastSize) return;
   lastSize = key;
   root.classList.toggle("tall", phone);
-  const V0 = root.clientWidth || innerWidth, bar = $(".taskbar").offsetHeight;
-  geo = layoutScene(V0, innerHeight - (phone ? 0 : bar), phone);
+  const V0 = root.clientWidth || innerWidth;
+  geo = layoutScene(V0, innerHeight, phone);
   world.style.height = geo.H + "px";
   world.style.setProperty("--s", geo.s.toFixed(3));
   paintGround(ground, geo);
   world.querySelectorAll(".spot[data-place]").forEach((el) => {
-    const n = el.dataset.place, b = n === "wall" ? geo.wall : n === "rocket" ? geo.rocket : geo.places[n];
-    box(el, b, n === "wall" ? 0 : n === "rocket" ? geo.places.tower.base - 6 : undefined);
+    const n = el.dataset.place, p = geo.pad;
+    if (n === "pad") box(el, { x: p.x, y: p.y - p.h, w: p.w, h: p.h }, p.y); else box(el, n === "wall" ? geo.wall : geo.places[n], n === "wall" ? 0 : undefined);
   });
-  const list = [geo.mount, ...geo.props].map((o) => { const im = new Image(o.w, o.h); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = "prop"; im.loading = phone ? "lazy" : "eager"; im.src = `/assets/map/${o.sprite}.webp`; box(im, o, o.z); return im; });
-  props.replaceChildren(...list);
+  pad.layout(geo); wallEl.style.setProperty("--u", (geo.wall.h / 147).toFixed(4));
+  const prop = (o) => { const im = new Image(o.w, o.h); im.alt = ""; im.decoding = "async"; im.draggable = false; im.className = o.flip ? "prop flip" : "prop"; im.loading = phone ? "lazy" : "eager"; im.src = `/assets/map/${o.sprite}.webp`; box(im, o); return im; };
+  props.replaceChildren(...geo.props.map(prop));
+  far.replaceChildren(...geo.far.map(prop));
   life.layout(geo);
   root.classList.add("laid");
   Object.values(mods).forEach((m) => m.value && m.value.layout && m.value.layout(geo));
@@ -77,7 +82,6 @@ function show(el) {
   el.getAnimations().forEach((a) => a.cancel());
   if (!calm) el.animate([{ transform: `translate(${x}px,${y}px) scale(${s})`, opacity: old ? 0 : 0.2 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }], { duration: old ? 300 : 460, easing: SPRING });
   el.dataset.o = [x, y, s].join();
-  document.querySelectorAll("[data-tab]").forEach((t) => t.toggleAttribute("aria-current", t.dataset.tab === el.dataset.sec));
   el.querySelector(".wb").scrollTop = el.dataset.top || 0;
   if (matchMedia("(hover:hover)").matches) el.setAttribute("tabindex", "-1"), el.focus({ preventScroll: true });
   emit("gz:open", el.dataset.win);
@@ -88,7 +92,7 @@ function hide(el, swap = false) {
   el.querySelectorAll("video").forEach((v) => v.pause());
   const gone = () => { if (!el.classList.contains("is-out")) return; el.classList.remove("is-out"); if (el.dataset.dynamic && !el.dataset.win.startsWith("sec-")) el.remove(); else el.hidden = true; };
   el.classList.add("is-out");
-  if (!swap) { root.classList.remove("has-win"); document.querySelectorAll("[data-tab]").forEach((t) => t.removeAttribute("aria-current")); }
+  if (!swap) { root.classList.remove("has-win"); }
   emit("gz:close", el.dataset.win);
   if (calm) { gone(); return; }
   const [x, y, s] = swap ? [0, 0, 1] : (el.dataset.o || "0,26,.96").split(",").map(Number);
@@ -119,6 +123,7 @@ function close() {
 addEventListener("popstate", () => go(location.pathname, false));
 
 const api = {
+  pad,
   open(spec) { menu(false); return show(winOf(spec.id) || make(spec)); },
   find: winOf, close, go, isOpen: () => !!current(), painting: () => painting, geo: () => geo, toast: (t) => toast(t),
 };
@@ -166,12 +171,12 @@ function toast(text) {
 /* the wall: the camera moves in, the plot in front slides past it, then the tools arrive */
 const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs"), fetch(desk.dataset.snap).then((r) => r.json()).catch(() => null), css("/assets/wall.css")]).then(([m, snap]) => (mural = m.createMural($("[data-mural]"), { snap, onExit: leaveWall }))).catch((e) => { muralP = null; throw e; }));
 const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
-let camA = null;
+let camA = null, wallP = 0;
 function camera(inward) {
-  const w = geo.wall, hole = mural.hole(), f = mural.entry(hole), u = w.w / 627, face = { x: w.x + 2 * u, y: w.y + 362 * u, w: 400 * u };
+  const w = geo.wall, hole = mural.hole(), f = mural.entry(hole, wallP), u = w.h / 147, face = { x: w.x + 2 * u, y: w.y + 13 * u, w: 400 * u };
   const wr = world.getBoundingClientRect(), T = world.style.transform; world.style.transform = "none"; const base = world.getBoundingClientRect(); world.style.transform = T;
   const s = (f.ppu * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
-  const fx = face.x + face.w / 2, fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 620, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
+  const fx = face.x + face.w * (wallP + 0.5), fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 620, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
   [world, stage].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
   world.style.transformOrigin = "0 0"; stage.style.transformOrigin = `${fx}px ${fy}px`;
   const A = [{ transform: "none" }, { transform: to }], B = [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.45 }, { transform: "scale(2.6) translateY(90px)", opacity: 0 }];
@@ -179,8 +184,9 @@ function camera(inward) {
   camA = [world.animate(A, o), stage.animate(B, o)];
   return camA[0].finished;
 }
-async function enterWall() {
+async function enterWall(_, e) {
   if (painting) return;
+  const r = wallEl.getBoundingClientRect(), u = geo.wall.h / 147; wallP = e && e.clientX > r.left && hitWall(e) ? Math.max(0, Math.min(4, Math.floor((e.clientX - r.left) / (400 * u)))) : 0;
   menu(false); close();
   painting = true;
   root.classList.add("to-wall");
@@ -190,8 +196,9 @@ async function enterWall() {
   emit("gz:wall", true);
   mural.warm();
   await camera(true).catch(() => {});
-  if (painting) mural.enter(0);
+  if (painting) mural.enter(wallP);
 }
+const hitWall = (e) => e.target.closest && !!e.target.closest(".spot-wall");
 async function leaveWall() {
   if (!painting) return;
   painting = false;
@@ -209,16 +216,16 @@ document.addEventListener("input", (e) => { if (e.target.matches("[data-search]"
 
 document.addEventListener("click", (e) => {
   const t = e.target, hit = (s) => t.closest(s);
-  if (!startMenu.hidden && !hit("#start-menu") && !hit("[data-start]")) { menu(false); if (!hit(".taskbar,.win,.spot")) return; }
+  if (!startMenu.hidden && !hit("#start-menu") && !hit("[data-start]")) { menu(false); if (!hit(".win,.spot")) return; }
   const plain = !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0, nav = hit("a[data-nav]");
-  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot") || hit(".place"); if (nav.dataset.tab && current() && current().dataset.win === "sec-" + nav.dataset.tab) close(); else go(nav.pathname); return; }
-  const spot = hit(".spot");
-  if (spot) from = spot;
-  const act = [["[data-open]", (x) => extra2(x.dataset.open)], ["[data-wall]", enterWall], ["[data-book]", () => run("book")], ["[data-cinema]", () => run("billboard")], ["[data-fish]", () => run("fishing", "start")],
-    ["[data-launch]", () => { close(); run("launch", "go"); }], ["[data-robot]", () => run("chat", "toggle")], ["[data-finder]", (x) => run("finder", "toggle", x.closest(".win"))], ["[data-surprise]", () => data().then((d) => go(`/p/${pick(d.projects).slug}/`))],
+  if (nav && nav.origin === location.origin && plain) { e.preventDefault(); from = hit(".spot"); if (from) poke(from); go(nav.pathname); return; }
+  const spot = hit(".spot:not(.still)");
+  if (spot) { from = spot; poke(spot); }
+  const act = [["[data-open]", (x) => extra2(x.dataset.open)], ["[data-wall]", enterWall], ["[data-book]", () => run("book")], ["[data-tv]", () => {}], ["[data-cinema]", () => run("billboard")], ["[data-fish]", () => run("fishing", "start")],
+    ["[data-launch]", (x) => { if (!calm) x.animate([{ transform: "none" }, { transform: "translateY(26%) scaleY(.62)" }, { transform: "translateY(26%) scaleY(.62)", offset: 0.6 }, { transform: "none" }], { duration: 420, easing: "ease-out" }); close(); run("launch", "go"); }], ["[data-robot]", () => run("chat", "toggle")], ["[data-finder]", (x) => run("finder", "toggle", x.closest(".win"))], ["[data-surprise]", () => data().then((d) => go(`/p/${pick(d.projects).slug}/`))],
     ["[data-start]", () => menu(startMenu.hidden)], ["[data-close]", close], ["[data-rocket]", (x) => data().then((d) => { const r = d.rockets.fleet.find((q) => q.id === x.dataset.rocket); if (r) show(winOf("rocket-" + r.id) || make({ id: "rocket-" + r.id, sec: "rockets", title: r.name, cls: "w-project", back: ["/rockets/", "Rockets"], body: V.rocketBody(d, r.id) })); })],
     ["[data-mascot]", () => { const off = store("gzowoAvatarOff") === "1"; store("gzowoAvatarOff", off ? "0" : "1"); menu(false); run("jurek", "set", off); }]].find(([s]) => hit(s));
-  if (act) { e.preventDefault(); const el = hit(act[0]); if (!hit("[data-start]")) menu(false); act[1](el); return; }
+  if (act) { e.preventDefault(); const el = hit(act[0]); if (!hit("[data-start]")) menu(false); act[1](el, e); return; }
 });
 const extra2 = (id) => (id === "reviews" ? (menu(false), show(winOf("reviews"))) : extra(id));
 document.addEventListener("keydown", (e) => {
@@ -227,8 +234,10 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !e.target.closest("input,textarea")) { const s = current() && $("[data-search]", current()); if (s) { e.preventDefault(); s.focus(); } }
 });
 
-/* visitors, clock and the parts that can wait */
-const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+/* pressing a place: it gives way a little and springs back */
+function poke(el) { if (calm || el.matches(".spot-wall,.robot")) return; el.animate([{ transform: "none" }, { transform: "scale(1.02,.955)", offset: 0.28 }, { transform: "scale(.99,1.025)", offset: 0.62 }, { transform: "none" }], { duration: 340, easing: "ease-out" }); }
+
+/* visitors and the parts that can wait */
 function visit() {
   if (LOCAL) return;
   try { if (sessionStorage.getItem("gl-counted")) return; sessionStorage.setItem("gl-counted", "1"); } catch (e) {}
@@ -238,8 +247,7 @@ const idle = (fn, ms) => setTimeout(() => (window.requestIdleCallback || ((f) =>
 
 layout();
 const first = $(".win[data-route]:not([hidden])", wins);
-if (first) { root.classList.add("has-win"); const t = $(`[data-tab="${first.dataset.sec}"]`); if (t) t.setAttribute("aria-current", ""); }
-tick(); setInterval(tick, 20000);
+if (first) root.classList.add("has-win");
 addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(layout, 100); });
 const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
 Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {

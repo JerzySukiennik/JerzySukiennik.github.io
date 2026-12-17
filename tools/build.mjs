@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { root, site as loadSite, loadProjects, checkProject, lintRepo, SECTIONS, sectionOf, rocketsFile, readJson } from "./lib.mjs";
-import { esc, win, routeWindow, reviewsWin, startMenu, taskbar, spots, iconSprite, STATUS } from "../assets/views.mjs";
+import { esc, win, routeWindow, reviewsWin, startMenu, menuButton, spots, iconSprite, STATUS } from "../assets/views.mjs";
 
 const S = loadSite();
 const SITE = S.url;
@@ -52,7 +52,7 @@ const ctx = {
 writeFileSync(join(root, "assets/data.json"), JSON.stringify(ctx));
 writeFileSync(join(root, "assets/icons.svg"), iconSprite());
 
-const MODS = ["desk", "views", "scene", "util", "life", "sprite", "jurek", "pets", "chat", "finder", "book", "billboard", "fishing", "launch", "mural", "stencil", "wall"];
+const MODS = ["desk", "views", "scene", "util", "life", "pad", "sprite", "jurek", "pets", "chat", "finder", "book", "player", "billboard", "fishing", "launch", "mural", "stencil", "wall"];
 const CSS = readFileSync(join(root, "assets/site.css"), "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/\n+/g, "");
 const LOGO = readFileSync(join(root, "assets/gzowo-labs-logo-white.svg"), "utf8").replace(/ width="[^"]*" height="[^"]*"/, "");
 
@@ -80,7 +80,7 @@ function head({ title, description, url, image }) {
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <style>${CSS}</style>
 <script>document.documentElement.classList.add("js")</script>
-${MODS.slice(0, 6).map((m) => `<link rel="modulepreload" href="/assets/${m}.mjs?v=${ver(`assets/${m}.mjs`)}">`).join("\n")}
+${MODS.slice(0, 7).map((m) => `<link rel="modulepreload" href="/assets/${m}.mjs?v=${ver(`assets/${m}.mjs`)}">`).join("\n")}
 <link rel="preload" as="image" href="/assets/map/arcade.webp" fetchpriority="high">
 </head>`;
 }
@@ -108,8 +108,8 @@ function page(route, meta) {
 ${route === "/" ? "" : win(w)}
 ${reviewsWin()}
 </div>
+${menuButton()}
 ${startMenu(ctx)}
-${taskbar(ctx)}
 <noscript><p class="nojs">The map needs JavaScript. Everything is still here: ${links} | <a href="mailto:${esc(S.email)}">E-mail</a></p></noscript>
 ${scripts()}
 </body>
@@ -145,8 +145,8 @@ for (const p of projects) {
 const clip = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "..." : t);
 const knowledge = [
   `SITE: Gzowo Labs (${SITE}), the personal site of ${S.owner} (Gzowo, Poland, since 2025). Tagline: ${S.tagline}`,
-  "The site is one sunny pixel plot by the river Narew. Buildings: the Arcade (Games, /games/), the Lab (Software and AI, /software/), the Workshop (3D Printing, /printing/) and the launch pad (Rockets, /rockets/). The bar at the bottom opens the same four sections and Start holds everything else. In the Arcade the button 'Find me a game' asks who is playing, the mood and how long, and drops everything that does not fit; in the Lab it is 'Find the right app'. There is also a search box (press /).",
-  "Things to do on the plot: paint on the brick wall with everyone (click it; spray, chalk, neon, roller, tape and stencils; A and D walk along it, the wheel zooms, undo with Cmd or Ctrl Z); press the red button and three astronauts walk out of the Lab, ride the lift into the rocket and launch; watch films on the billboard; sign the guestbook on the lectern; click the dock and Jurek walks over to fish, then click when the float dips; send him out in a kayak; pet the cat Beethoven, the dogs Dropsik and Kropka and the goat. It is always summer here. There is no money, shop, card game or folk maker on the site any more.",
+  "The site is one sunny pixel plot by the river Narew. Buildings: the Arcade (Games, /games/), the Lab (Software and AI, /software/), the Workshop (3D Printing, /printing/) and the launch pad (Rockets, /rockets/). The Menu in the top right corner holds everything. In the Arcade the button 'Find me a game' asks who is playing, the mood and how long, and drops everything that does not fit; in the Lab it is 'Find the right app'. There is also a search box (press /).",
+  "Things to do on the plot: paint on the brick wall with everyone (click it; spray, chalk, neon, roller, tape and stencils; A and D walk along it, the wheel zooms, undo with Cmd or Ctrl Z); there is an easter egg, a red button on a yellow desk: hint at it but do not spoil it; watch films on the billboard; sign the guestbook on the lectern; click the dock and Jurek walks over to fish, then click when the float dips; send him out in a kayak; pet the cat Beethoven, the dogs Dropsik and Kropka and the goat. It is always summer here. There is no money, shop, card game or folk maker on the site any more.",
   "",
   "ROCKETS (Gzowo Space Program, GSP):",
   clip(R.lead, 400),

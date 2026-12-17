@@ -144,7 +144,7 @@ export function projectBody(p) {
 
 export function aboutBody(ctx) {
   return `<div class="xb about"><h1><img src="/assets/gzowo-labs-logo-black.svg" alt="Gzowo Labs" width="430" height="67"></h1><p class="tagline">${esc(ctx.site.tagline)}</p>
-<p class="lead">This is our plot by the Narew in Gzowo. Everything I make lives here: click a building to walk in, press the red button to launch the rocket, or paint on the wall with everyone else.</p>
+<p class="lead">This is our plot by the Narew in Gzowo. Everything I make lives here: click a building to walk in, paint on the wall with everyone, and look around. Some things do more than they say.</p>
 <ul class="links">${ctx.site.contact.map(([n, u]) => `<li>${btn(u, esc(n))}</li>`).join("")}</ul></div>`;
 }
 
@@ -173,11 +173,12 @@ export function routeWindow(ctx, path) {
 export function startMenu(ctx) {
   const item = (attrs, ic, label, tail = "") => `<li><a ${attrs} role="menuitem">${icon(ic, 24)}<span>${label}</span>${tail}</a></li>`;
   return `<div class="start-m" id="start-menu" role="menu" hidden><ul>
+${["games", "software", "printing", "rockets"].map((k) => item(`href="/${k}/" data-nav`, SICON[k], esc(ctx.sections[k].label), `<em>${k === "rockets" ? ctx.rockets.fleet.length : inSec(ctx, k).length}</em>`)).join("\n")}
+<li class="sep"></li>
 ${item('href="#" data-open="newest"', "folder", "What is new")}
 ${item('href="#" data-surprise', "globe", "Surprise me", "<em>random project</em>")}
 <li class="sep"></li>
 ${item('href="#" data-wall', "bricks", "Paint on the wall")}
-${item('href="#" data-launch', "rocket", "Launch the rocket")}
 ${item('href="#" data-cinema', "film", "Watch the films")}
 ${item('href="#guestbook" data-book', "book", "Sign the guestbook")}
 ${item('href="#" data-open="reviews"', "star", "Reviews")}
@@ -191,20 +192,16 @@ ${item('href="#" data-mascot', "person", "Walking Jurek", "<em data-mascot-on>on
 
 export function newestBody(ctx) { return `<div class="xb"><div class="cards">${ctx.projects.slice(0, 12).map((p) => card(p)).join("")}</div></div>`; }
 
-const SHORT = { rockets: "Rockets", printing: "3D Printing", games: "Games", software: "Apps & AI" };
-export function taskbar(ctx) {
-  return `<footer class="taskbar"><button class="start" type="button" data-start aria-expanded="false" aria-controls="start-menu">${icon("rocket", 24)}<b>Start</b></button><nav class="places" aria-label="Sections">${["games", "software", "printing", "rockets"].map((k) => `<a class="place" href="/${k}/" data-nav data-tab="${k}">${icon(SICON[k], 24)}<span>${SHORT[k].replace("&", "&amp;")}</span></a>`).join("")}</nav><time class="clock" data-clock></time></footer>`;
-}
+export function menuButton() { return `<button class="menu-b" type="button" data-start aria-expanded="false" aria-controls="start-menu"><i></i><span>Menu</span></button>`; }
 
 export const PLACES = [
   { key: "arcade", sec: "games", name: "Arcade", sub: (n) => `${n} games` }, { key: "lab", sec: "software", name: "Lab", sub: (n) => `${n} apps and AI models` },
-  { key: "workshop", sec: "printing", name: "Workshop", sub: () => "3D printing" }, { key: "tower", sec: "rockets", name: "Launch pad", sub: (n, c) => `${c.rockets.fleet.length} rockets` },
+  { key: "workshop", sec: "printing", name: "Workshop", sub: () => "3D printing" }, { key: "pad", sec: "rockets", name: "Launch pad", sub: (n, c) => `${c.rockets.fleet.length} rockets` },
 ];
 export function spots(ctx) {
   const big = new Set(["arcade", "signpost"]), label = (n, s) => `<span class="lb"><b>${n}</b>${s ? ` <em>${s}</em>` : ""}</span>`, art = (n) => `<img class="spr" src="/assets/map/${n}.webp" alt="" draggable="false" decoding="async"${big.has(n) ? "" : ' loading="lazy"'}>`;
   const b = (key, attrs, name, sub, img = true) => `<button class="spot sm" type="button" data-place="${key}" ${attrs}>${img ? art(key) : ""}${label(name, sub)}</button>`;
-  return PLACES.map((p) => { const s = p.sub(inSec(ctx, p.sec).length, ctx); return `<a class="spot" href="/${p.sec}/" data-place="${p.key}" data-nav>${art(p.key)}${label(p.name, s)}</a>`; }).join("") +
-    `<a class="spot" href="/rockets/" data-place="rocket" data-nav tabindex="-1" aria-hidden="true">${art("rocket")}</a>` +
+  return PLACES.map((p) => { const s = p.sub(inSec(ctx, p.sec).length, ctx); return `<a class="spot" href="/${p.sec}/" data-place="${p.key}" data-nav>${p.key === "pad" ? "" : art(p.key)}${label(p.name, s)}</a>`; }).join("") +
     `<button class="spot spot-wall" type="button" data-place="wall" data-wall><img class="spr" src="/assets/wall/map.webp" alt="" draggable="false" decoding="async" loading="lazy"><span class="mural" data-mural aria-hidden="true"><canvas></canvas></span>${label("The Wall", "paint with everyone")}</button>` +
-    b("billboard", "data-cinema", "Films", "now showing") + b("signpost", 'data-open="about"', "Gzowo 34", "about us") + b("lectern", "data-book", "Guestbook", "sign it") + b("console", "data-launch", "Launch", "press the red button") + b("dock", "data-fish", "Fishing", "click the dock");
+    b("billboard", "data-cinema", "Films", "now showing") + b("signpost", 'data-open="about"', "Gzowo 34", "about us") + b("lectern", "data-book", "Guestbook", "sign it") + `<span class="spot still" data-place="console"><img class="spr" src="/assets/map/console.webp" alt="" draggable="false" decoding="async"><button class="cap" type="button" data-launch aria-label="A red button"></button></span>` + b("dock", "data-fish", "Fishing", "click the dock");
 }

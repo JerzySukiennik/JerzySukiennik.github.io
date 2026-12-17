@@ -1,11 +1,11 @@
 """Cuts the generated pictures (objects on magenta) into map sprites: python3 -I tools/cut-art.py <folder with pictures> <assets/map>"""
 import sys, os, json
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageDraw
 SRC, OUT = sys.argv[1:3]
 # picture -> (sprite, height on the plot where a person is 92)
 A = {"About-us": ("signpost", 124), "Arcade": ("arcade", 300), "Bench": ("bench", 70), "Cinema": ("billboard", 250), "Cloud2": ("cloud2", 118), "Lab": ("lab", 262), "Lectern": ("lectern", 108), "Light": ("lamp", 134),
-     "Print": ("workshop", 172), "Rocket-stand": ("tower", 480), "Rocket": ("rocket", 440), "Start-button": ("console", 92), "apple-tree": ("tree3", 178), "big-tree": ("tree1", 262), "bird": ("gull", 48), "boat": ("sailboat", 150),
+     "Print": ("workshop", 172), "Start-button": ("console", 92), "apple-tree": ("tree3", 178), "big-tree": ("tree1", 262), "bird": ("gull", 48), "boat": ("sailboat", 150),
      "bush": ("bush", 70), "cloud": ("cloud1", 84), "cloud4": ("cloud3", 62), "cloud5": ("cloud4", 46), "dock": ("dock", 82), "tall-tree": ("pine", 300), "white-tree": ("tree2", 270), "wind-control": ("windsock", 138), "kayak-orange": ("kayak1", 30), "kayak-teal": ("kayak2", 30), "kayak-white": ("kayak3", 31), "sun": ("sun", 92), "mount": ("mount", 88)}
 def comps(m):
     """label connected parts of a boolean mask (small flood fill on a reduced copy)"""
@@ -41,6 +41,10 @@ for f in sorted(os.listdir(SRC)):
     h = min(o.height, round(t * 2)); w = round(o.width * h / o.height)
     o = o.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
     al = np.asarray(o).copy(); al[..., 3] = np.where(al[..., 3] < 24, 0, al[..., 3]); o = Image.fromarray(al, "RGBA")
+    if name == "console":
+        # the red cap becomes its own sprite so it can be pressed, its socket goes dark
+        x0, y0, x1, y1 = int(.165 * w), int(.175 * h), int(.33 * w), int(.315 * h); na = np.asarray(o).copy(); ca = na[y0:y1, x0:x1].copy(); mask = Image.new("L", (x1 - x0, y1 - y0), 0); ImageDraw.Draw(mask).ellipse((1, 1, x1 - x0 - 2, y1 - y0 - 2), fill=255)
+        k = (np.asarray(mask) > 0) & (ca[..., 0].astype(int) > ca[..., 1].astype(int) + 38); ca[..., 3] = np.where(k, 255, 0); Image.fromarray(ca, "RGBA").save(os.path.join(OUT, "cap.webp"), "WEBP", lossless=True); na[y0:y1, x0:x1][k] = [58, 20, 24, 255]; o = Image.fromarray(na, "RGBA")
     o.save(os.path.join(OUT, name + ".webp"), "WEBP", quality=76, alpha_quality=80, method=6)
     meta[name] = {"w": w, "h": h, "t": t}; print(name, w, h, os.path.getsize(os.path.join(OUT, name + ".webp")) // 1024, "KB")
 print(json.dumps(meta))

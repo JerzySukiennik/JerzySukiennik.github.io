@@ -531,9 +531,8 @@ function drawWallScene(canvas, p, rows, top) {
   canvas.width = 400; canvas.height = rows;
   const c = canvas.getContext("2d"), r = rng(90001 + (p + 1) * 7919);
   const px = (x, y, col, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  const horizon = Math.max(8, top + 26), band = horizon / SKY.length;
-  SKY.forEach((col, i) => px(0, Math.floor(i * band), col, 400, Math.ceil(band) + 1));
-  for (let i = 1; i < SKY.length; i++) for (let x = i % 2; x < 400; x += 2) px(x, Math.floor(i * band), SKY[i - 1]);
+  const horizon = Math.max(8, top + 26);
+  const g = c.createLinearGradient(0, horizon - 200, 0, horizon); SKY.forEach((col, i) => g.addColorStop([0, 0.22, 0.48, 0.74, 0.93, 1][i], col)); c.fillStyle = g; c.fillRect(0, 0, 400, horizon);
   for (let x = 0; x < 400; x++) {
     const ax = x + p * 400, h = Math.round(10 + Math.sin(ax / 37) * 4 + Math.sin(ax / 13) * 2);
     px(x, horizon - h, HILLS, 1, h);
@@ -569,7 +568,7 @@ export function wallArt(p) {
   const cv = document.createElement("canvas"), rows = 147 + TALL + 2 * WALL_SM;
   drawWallScene(cv, p, rows, WALL_SM + TALL);
   const c = cv.getContext("2d");
-  if (p >= -1) c.drawImage(wallTall(p >= 0 ? p : 0), p > 0 ? 0 : p === 0 ? -2 : 398, WALL_SM);
+  if (p >= -1) c.drawImage(p > 0 ? wallLayer(2 + 400 * p, 400, { l: false }) : wallLayer(0, 402, { l: true }), p > 0 ? 0 : p === 0 ? -2 : 398, WALL_SM + TALL);
   artCache.set(p, cv);
   if (artCache.size > 40) artCache.delete(artCache.keys().next().value);
   return cv;

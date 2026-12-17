@@ -25,7 +25,7 @@ const pathOf = (p) => FAR + "/" + p, binOf = (p) => FAR_BIN + "/" + p;
 const MINE_KEY = "gl-mural-mine-" + (DEV ? "muralDev" : "mural");
 const TOUCH = matchMedia("(pointer: coarse)").matches;
 const topAt = () => -UPH;
-const TOP = -877, WX = 1000, WY = 323, SX = 2, UPH = 877;
+const TOP = 0, WX = 1000, WY = 323, SX = 2, UPH = 0;
 const MAX_POINTS = 150, MAX_POSTS = 400, MAX_MINE = 600, TICK = 33, DRIP = 14, SPEED = 1100, LEAD = 110, BACK = 150;
 const RB = 2, TS = 512, MAXZ = 2 ** 30, MINZ = 0.2, ART = 2.5, ARTY = 323 / 129;
 const UNDO_KEY = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘Z" : "Ctrl+Z";
@@ -847,8 +847,8 @@ const dateOf = (id) => {
 };
 
 function frame(w, h) {
-  const T = WY + UPH, k = Math.min((h * 0.8) / T, w / 460), a = (WX * k) / 400;
-  return { k, top: Math.round(((h - T * k) * 0.45) / a) * a, left: LEAD * k };
+  const k = Math.max(Math.min((h * 0.66) / WY, (w * 0.92) / WX), (h * 0.42) / WY);
+  return { k, top: h * 0.83 - WY * k, left: Math.max(14, Math.min(LEAD * k * 0.5, (w - WX * k) / 2)) };
 }
 
 export const wallIcon = (k, n = 16) => `<svg viewBox="0 0 16 16" width="${n}" height="${n}" shape-rendering="crispEdges" aria-hidden="true">${ICONS[k] || ""}</svg>`;
@@ -906,7 +906,7 @@ export function createMural(el, opts) {
     tiles.set(p, t);
     return t;
   }
-  tile(0, home); tile(1, document.createElement("canvas"));
+  for (let p = 0; p < 5; p++) tile(p, p ? document.createElement("canvas") : home);
 
   try {
     rainbow = localStorage.getItem("gl-rainbow") === "1";
@@ -970,7 +970,7 @@ export function createMural(el, opts) {
   function layersOf(v, x1, y1, c) {
     const a = Math.max(0, Math.floor(v.x0 / WX)), b = Math.max(a, Math.ceil(x1 / WX) - 1), list = opsIn(v.x0, v.y0, x1, y1);
     let whole = true;
-    for (let p = Math.max(0, a - 1); p <= b + 1; p++) if (!panel(p).full && snap && snap.panels[p]) whole = false;
+    for (let p = Math.max(0, a - 1); p <= b + 1; p++) if (snap && snap.panels[p]) whole = false;
     if (whole) return list;
     for (let p = a; p <= b; p++) {
       const q = pics.get(p);
@@ -1006,7 +1006,7 @@ export function createMural(el, opts) {
       t.c.drawImage(j.back, 0, 0);
       reset(t.c);
       t.last = j.list.length ? j.list[j.list.length - 1].id : "";
-      if (!t.shown && !t.p && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; const im = el.parentNode.querySelector("img.spr"); if (im) im.src = "/assets/wall/bare.webp"; }
+      if (!t.shown && (!snap || (pics.get(t.p) || {}).im)) { t.shown = true; if ([...tiles.values()].every((q) => q.shown)) { const im = el.parentNode.querySelector("img.spr"); if (im) im.src = "/assets/wall/bare.webp"; el.style.opacity = 1; } }
       if (t.dirty) redraw(t);
     }
     pumpRaf = busy || [...tiles.values()].some((t) => t.job) ? requestAnimationFrame(pump) : 0;
@@ -2221,7 +2221,7 @@ export function createMural(el, opts) {
     const it = parse(id, v, P.p);
     if (it) insert(it, false);
   }
-  function gone(P, id) { P.seen[id] = true; if (!P.full && snap && id <= snap.last) { P.want = true; follow(); } if (drop(P.p, id)) sync(); }
+  function gone(P, id) { P.seen[id] = true; if (drop(P.p, id)) sync(); }
 
   function loadAll(P, data) {
     Object.keys(data || {}).forEach((id) => {
@@ -2244,7 +2244,7 @@ export function createMural(el, opts) {
   const keyAt = (ms) => { let s = ""; for (let i = 0; i < 8; i++) { s = PUSH.charAt(ms % 64) + s; ms = Math.floor(ms / 64); } return s; };
   const after = (id) => `?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${id}"`)}`;
   const feeds = new Map();
-  let extras = false, needAll = false;
+  let extras = false;
 
   /* Every section has a picture of itself made at build time. It shows at once; the database only adds what is newer. */
   function picture(p) {
@@ -2260,7 +2260,7 @@ export function createMural(el, opts) {
       .then((d) => { if (d && typeof d === "object" && !d.error) loadAll(panel(p), d); q.fresh = true; if (active) follow(); }).catch(() => { pics.delete(p); });
   }
 
-  /* On the wall the closest sections come first. The full history is only fetched for close zooms, undo and replay. */
+  /* On the wall the closest sections come first. Strokes from before the drawings were hung again stay in the picture. */
   function follow() {
     if (!active) return;
     const ppu = k0 * Z, a = Math.max(0, Math.floor((cx - W / 2 / ppu) / WX)), b = Math.max(a, Math.floor((cx + W / 2 / ppu) / WX)), mid = cx / WX - 0.5;
@@ -2268,13 +2268,6 @@ export function createMural(el, opts) {
     for (let p = Math.max(0, a - 1); p <= b + 1 && near.length < 40; p++) near.push(p);
     near.sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid));
     near.forEach(picture);
-    const deep = needAll || !snap || ppu * DPR() > 2.2;
-    near.forEach((p) => {
-      const P = panel(p);
-      if (P.full || P.busy || (!deep && !P.want && !order.some((id) => minePanel[id] === p)) || [...panels.values()].filter((x) => x.busy).length >= 2) return;
-      P.busy = true;
-      fetch(PANEL_JSON(p)).then((r) => r.json()).then((d) => { P.busy = false; P.full = true; loadAll(P, d); follow(); }).catch(() => { P.busy = false; });
-    });
     const keep = new Set(near.slice(0, 3));
     feeds.forEach((src, p) => { if (!keep.has(p)) { src.close(); feeds.delete(p); } });
     if (document.hidden || typeof EventSource === "undefined") return;
@@ -2288,7 +2281,7 @@ export function createMural(el, opts) {
     });
     if (!extras) {
       extras = true;
-      ["kinds", "mats"].forEach((k) => fetch(PANEL_JSON(k)).then((r) => r.json()).then((d) => ingest(k, d)).catch(() => {}));
+      fetch(PANEL_JSON("mats")).then((r) => r.json()).then((d) => ingest("mats", Object.fromEntries(Object.entries(d || {}).filter(([, m]) => !snap || m.t > snap.t0)))).catch(() => {});
     }
   }
   function unfollow() { feeds.forEach((s) => s.close()); feeds.clear(); }
@@ -2659,7 +2652,6 @@ export function createMural(el, opts) {
   }
 
   function startLapse() {
-    if (snap && !needAll) { needAll = true; follow(); flash("LOADING THE STORY OF THIS WALL..."); setTimeout(startLapse, 1800); return; }
     if (lapse || live || !active) return;
     const v = viewNow(), ppu = k0 * Z, list = opsIn(v.x0, v.y0, v.x0 + W / ppu, v.y0 + H / ppu);
     if (!list.length) { flash("NOTHING HAS BEEN PAINTED HERE YET"); return; }
@@ -3224,11 +3216,8 @@ export function createMural(el, opts) {
   });
   addEventListener("pagehide", () => { if (active) leaveLive(); });
 
-  /* Where the wall stands when you arrive: all twelve meters of it, just like on the map. */
-  function entry(h) {
-    const ppu = Math.max((h.height * 0.84) / (WY + UPH), (h.width * 0.9) / 1560);
-    return { ppu, left: Math.max(12, (h.width - 1560 * ppu) / 2), top: h.height * 0.92 - WY * ppu };
-  }
+  /* Where the wall stands when you arrive: the same stretch you clicked on the map, ready to paint. */
+  function entry(h, p = 0) { const f = frame(h.width, h.height); return { ppu: f.k, left: f.left - p * WX * f.k, top: f.top }; }
 
   return {
     warm() { if (!chrome) build(); wallArt(-1); wallArt(0); (window.requestIdleCallback || setTimeout)(() => wallArt(1)); },
@@ -3238,7 +3227,7 @@ export function createMural(el, opts) {
       view.hidden = false;
       Z = 1; k0 = 0;
       place();
-      const E = entry({ width: W, height: H });
+      const E = entry({ width: W, height: H }, p);
       Z = E.ppu / k0;
       cx = (W / 2 - E.left) / E.ppu;
       cy = (H / 2 - E.top) / E.ppu;
@@ -3298,7 +3287,7 @@ export function createMural(el, opts) {
     span(n) { for (let p = tiles.size; p < Math.min(n, 24); p++) picture(tile(p, document.createElement("canvas")).p); },
     entry,
     made: () => made,
-    bake(data) { ingest("/", data); panels.forEach((P) => { P.full = true; }); return (p, y0, h, r) => { const cv = document.createElement("canvas"); cv.width = WX * r; cv.height = h * r; const v = { x0: p * WX, y0, r }, c = cv.getContext("2d"); opsIn(v.x0, y0, v.x0 + WX, y0 + h).forEach((o) => paintOp(o, c, v)); return cv; }; },
+    bake(data) { ingest("/", data); panels.forEach((P) => { P.full = true; }); return (p, y0, h, r, on) => { const cv = document.createElement("canvas"); cv.width = WX * r; cv.height = h * r; const v = { x0: p * WX, y0, r }, c = on || cv.getContext("2d"); opsIn(v.x0, y0, v.x0 + WX, y0 + h).forEach((o) => paintOp(o, c, v)); return cv; }; },
     loading: () => [...lod.values()].some((t) => t.job && shown.has(t)),
   };
 }

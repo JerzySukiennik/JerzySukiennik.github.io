@@ -1,35 +1,10 @@
 /* Gzowo Labs pets: the animals of Gzowo walk the plot. Beethoven the deaf white cat naps by the wall and comes running when a fish is caught,
    Dropsik follows Jurek around, Kropka guards the launch pad and the goat grazes by the wall. Click one to pet it.
-   Drawn as pixel frames in code and moved with plain CSS transitions, so nothing runs every frame. */
+   Modelled in 3D, baked to pixels and moved with plain CSS transitions, so nothing runs every frame. */
 
 import { pix } from "/assets/life.mjs";
+import { Sprite, sheet } from "/assets/sprite.mjs";
 
-const ART = {
-  cat: { pal: {K: "#3a3340", W: "#f7f5ef", S: "#d2ccc0", P: "#f2a3b3", E: "#4a7fe0"}, frames: [
-    ["............K.K.", "...........KWKWK", ".K.........KWWWK", "KWK........KEWEK", "KWK..KKKKKKKWPWK", ".KWKKWWWWWWWWWK.", "..KWWWWWWWWWWK..", "..KWWWWWWWWWSK..", "..KWSKKKKKWSK...", "..KWK....KWK....", "..KK.....KK....."],
-    ["............K.K.", "...........KWKWK", "...........KWWWK", ".KK........KEWEK", "KWWK.KKKKKKKWPWK", ".KWKKWWWWWWWWWK.", "..KWWWWWWWWWWK..", "..KWWWWWWWWWSK..", ".KWSKKKKKKKWSK..", "KWK.......KWK...", "KK.........KK..."],
-    ["............K.K.", "...........KWKWK", "...........KWWWK", "...........KEWEK", "..........KWWPWK", ".........KWWWWK.", "........KWWWWWK.", "........KWWWWWK.", "........KWWSWWK.", ".....KKKKWWSWWK.", "....KWWWKKKKKKK."],
-    ["................", "................", "................", "................", "................", ".....KKKKKK.....", "...KKWWWWWWKK.K.", "..KWWWWWWWWWWKWK", ".KWWSSWWWWWWKWWK", ".KWWWWSSSSWWWKK.", "..KKKKKKKKKKKK.."],
-  ] },
-  dropsik: { pal: {K: "#2a2020", T: "#c98a4b", D: "#4a3a30", L: "#e6bd86", N: "#151010"}, frames: [
-    ["..............KK..", ".K...........KTTK.", "KDK.........KTTTTK", "KDK.........KTKTTK", ".KDKKKKKKKKKKTTTNK", "..KDDDDDDDDDTTLLK.", "..KDDDDDDDDDTTLK..", "..KTDDDDDDDTTTK...", "..KTTTTTTTTTTTK...", "..KTKKKKKKKKTTK...", "..KTK......KTK....", "..KLK......KLK....", "..KK.......KK....."],
-    ["..............KK..", ".............KTTK.", ".KK.........KTTTTK", "KDDK........KTKTTK", ".KDKKKKKKKKKKTTTNK", "..KDDDDDDDDDTTLLK.", "..KDDDDDDDDDTTLK..", "..KTDDDDDDDTTTK...", "..KTTTTTTTTTTTK...", ".KTTKKKKKKKKTTTK..", ".KTK........KTK...", "KLK..........KLK..", "KK............KK.."],
-    ["..............KK..", ".............KTTK.", "............KTTTTK", "............KTKTTK", "............KTTTNK", "...........KDTLLK.", "..........KDDTLK..", ".........KDDDTTK..", ".........KDDTTTK..", ".........KDDTTTK..", ".......KKKDTTKTK..", "......KDDDKTTKLK..", "......KKKKKKKKKK.."],
-    ["..................", "..................", "..................", "..................", "..................", "..................", "........KKKKKK....", "......KKDDDDDDKK..", "....KKDDDDDDDDDDK.", "..KKTTDDDDDDDDTTK.", ".KTTTTTTDDDDTTTTK.", "KNTTKTTTTTTTTTTK..", ".KKKKKKKKKKKKKK..."],
-  ] },
-  kropka: { pal: {K: "#2a2020", C: "#f0dcb4", B: "#8a5a34", N: "#151010"}, frames: [
-    ["..........K.K.", ".K.......KBKBK", "KCK......KCCCK", ".KCK.....KKCKK", "..KCKKKKKKCCNK", "..KCCBBCCCCCK.", "..KCCBBCCCCK..", "..KCCCCCCCCK..", "..KCKKKKKKCK..", "..KK.....KK..."],
-    ["..........K.K.", ".........KBKBK", ".KK......KCCCK", "KCCK.....KKCKK", ".KCCKKKKKKCCNK", "..KCCBBCCCCCK.", "..KCCBBCCCCK..", "..KCCCCCCCCK..", ".KCKKKKKKKKCK.", ".KK.......KK.."],
-    ["..........K.K.", ".........KBKBK", ".........KCCCK", ".........KKCKK", ".........KCCNK", "........KCCCK.", ".......KCBBCK.", ".......KCBBCK.", ".....KKKCCKCK.", "....KCCKKKKKK."],
-    ["..............", "..............", "..............", "..............", "..............", "....KKKKKK....", "..KKCCBBCCKKK.", ".KCCCCBBCCCBBK", "KNCKCCCCCCCCK.", ".KKKKKKKKKKK.."],
-  ] },
-  goat: { pal: {K: "#2a2020", W: "#f4f1e8", B: "#9a5a2c", H: "#d9c9a5", N: "#3a2a24"}, frames: [
-    ["...............H.H..", "...............KHKH.", "..............KBBBK.", ".K............KBKBBK", "KWK..........KBBBBBK", "KWKKKKKKKKKKKKBBBWNK", ".KBBBWWWWWWWWWBBWWK.", ".KBBBWWWWWWWWWWWKWK.", ".KBBWWWWWWWWWWWWK.K.", ".KWWWWWWWWWWWWWK....", ".KWWKKKKKKKKWWWK....", ".KWK.KWK..KWKKWK....", ".KWK.KWK..KWK.KWK...", ".KKK.KKK..KKK.KKK..."],
-    ["...............H.H..", "...............KHKH.", "..............KBBBK.", "..............KBKBBK", ".KK..........KBBBBBK", "KWWKKKKKKKKKKKBBBWNK", ".KBBBWWWWWWWWWBBWWK.", ".KBBBWWWWWWWWWWWKWK.", ".KBBWWWWWWWWWWWWK.K.", ".KWWWWWWWWWWWWWK....", ".KWWKKKKKKKKWWWK....", "KWK.KWK...KWK.KWK...", "KWK..KWK.KWK...KWK..", "KKK..KKK.KKK...KKK.."],
-    ["....................", "....................", "....................", ".K..................", "KWK.................", "KWKKKKKKKKKKKKK.....", ".KBBBWWWWWWWWWBK....", ".KBBBWWWWWWWWWBBK...", ".KBBWWWWWWWWWWBBBK..", ".KWWWWWWWWWWWKBBBKH.", ".KWWKKKKKKKKWWKBBBKH", ".KWK.KWK..KWKKWKBBNK", ".KWK.KWK..KWK.KWKKK.", ".KKK.KKK..KKK.KKK..."],
-    ["....................", "....................", "....................", "....................", "....................", "..............H.H...", "..............KHKH..", ".............KBBBK..", ".............KBKBBK.", "...KKKKKKKKKKBBBBNK.", "..KBBWWWWWWWWWBBWK..", ".KBBBWWWWWWWWWWWWK..", ".KWWWWWWWWWWWWWWK...", ".KKKKKKKKKKKKKKK...."],
-  ] },
-};
 const HEART = pix([[".KK.KK.", "KRRKRRK", "KRRRRRK", "KRRRRRK", ".KRRRK.", "..KRK..", "...K..."]], { K: "#2a1418", R: "#f0506e" });
 const ZED = pix([["KKKK...", "..K....", ".K..KKK", "KKKK.K.", "....KKK"]], { K: "#e8eeff" });
 const BANG = pix([["..KKK..", "..KYK..", "..KYK..", "..KYK..", "..KKK..", "..KYK..", "..KKK.."]], { K: "#2a2020", Y: "#ffd84a" });
@@ -46,15 +21,15 @@ export function create({ stage: world }) {
   let g = null, k = 2, night = false, heard = false, followT = 0;
   const sounds = {};
   const list = PETS.map((def) => {
-    const art = ART[def.key], w = art.frames[0][0].length, h = art.frames[0].length;
-    const el = document.createElement("button");
+        const el = document.createElement("button");
     el.type = "button";
     el.className = "pet pet-" + def.key;
     el.setAttribute("aria-label", def.about + ", pet it");
-    el.style.setProperty("--art", pix(art.frames, art.pal));
-    el.innerHTML = `<i class="pet-a lv"></i><i class="pet-e"></i>`;
+    el.innerHTML = `<i class="pet-e"></i>`;
+    const P = { ...def, el, w: 50, h: 44, x: 0, y: 0, dir: 1, mode: "idle", t: 0, zone: null, home: null, busy: false, bub: null, sp: null };
+    sheet(def.key).then((S) => { P.sp = new Sprite(S, el, "beast"); P.w = S.a.walk.w; P.h = S.a.walk.h - 3; if (g) { fit(P); place(P); pose(P, P.mode); } });
     world.append(el);
-    return { ...def, el, w, h, x: 0, y: 0, dir: 1, mode: "idle", t: 0, zone: null, home: null, busy: false, bub: null };
+    return P;
   });
   const byKey = Object.fromEntries(list.map((P) => [P.key, P]));
   const tag = document.createElement("span");
@@ -62,6 +37,8 @@ export function create({ stage: world }) {
   tag.hidden = true;
   world.append(tag);
 
+  function fit(P) { Object.assign(P.el.style, { width: P.w * k + "px", height: (P.h + 3) * k + "px" }); P.el.style.setProperty("--k", k * 1.7); if (P.sp) P.sp.scale(k); }
+  setInterval(() => { if (document.hidden || document.documentElement.classList.contains("painting")) return; list.forEach((P) => P.sp && P.sp.step(0.09)); }, 90);
   function place(P) {
     P.el.style.transform = `translate(${Math.round(P.x - (P.w * k) / 2)}px,${Math.round(P.y - P.h * k)}px)`;
     P.el.style.zIndex = Math.round(P.y);
@@ -69,6 +46,7 @@ export function create({ stage: world }) {
   function pose(P, mode) {
     P.mode = mode;
     P.el.dataset.pose = mode;
+    if (P.sp) P.sp.play(mode, { walk: 11, idle: 6, sit: 5, sleep: 4 }[mode]);
     P.el.classList.toggle("is-left", P.dir < 0);
   }
   function emote(P, art, ms = 1500) {
@@ -202,15 +180,14 @@ export function create({ stage: world }) {
   return {
     layout(geo) {
       g = geo;
-      k = Math.max(2.5, 2.5 * geo.s);
+      k = Math.max(0.95, 1.36 * geo.s);
       const zone = ([x0, x1, y0, y1]) => ({ x0: g.px(x0), x1: g.px(x1), y0: g.py(y0), y1: g.py(y1) }), zones = Object.fromEntries(Object.entries(g.pets).map(([n, z]) => [n, zone(z)]));
       list.forEach((p) => {
         clearTimeout(p.t);
         p.busy = false;
         p.zone = zones[p.key];
         p.home = [(p.zone.x0 + p.zone.x1) / 2 + (p.key === "kropka" ? p.zone.x1 - p.zone.x0 : 0) * 0.3, p.zone.y1];
-        Object.assign(p.el.style, { width: p.w * k + "px", height: p.h * k + "px", transitionDuration: "0s" });
-        p.el.style.setProperty("--k", k);
+        p.el.style.transitionDuration = "0s"; fit(p);
         [p.x, p.y] = night ? p.home : spot(p.zone);
         place(p);
         pose(p, "idle");
