@@ -65,7 +65,7 @@ function origin(el) {
   const b = el.getBoundingClientRect();
   return r && r.width ? [r.left + r.width / 2 - b.left - b.width / 2, r.top + r.height / 2 - b.top - b.height / 2, Math.max(0.12, Math.min(0.9, r.width / b.width))] : [0, 26, 0.96];
 }
-const SPRING = "linear(0,.009,.035,.141,.281,.43,.565,.68,.773,.843,.894,.93,.954,.971,.982,.989,.994,.998,1)";
+const SPRING = CSS.supports("transition-timing-function", "linear(0,1)") ? "linear(0,.009,.035,.141,.281,.43,.565,.68,.773,.843,.894,.93,.954,.971,.982,.989,.994,.998,1)" : "cubic-bezier(.2,.9,.25,1)";
 function show(el) {
   const old = current();
   if (old === el) return el;
