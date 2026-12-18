@@ -3300,6 +3300,8 @@ export function createMural(el, opts) {
     resize() { if (active) place(); },
     span(n) { for (let p = tiles.size; p < Math.min(n, 24); p++) picture(tile(p, document.createElement("canvas")).p); },
     entry,
+    /* where the view stands now, in the same terms as entry(), so the camera can leave from here */
+    now() { const ppu = k0 * Z; return { ppu, left: W / 2 - cx * ppu, top: H / 2 - cy * ppu, p: cx / WX - 0.5 }; },
     made: () => made,
     bake(data) { ingest("/", data); panels.forEach((P) => { P.full = true; }); return (p, y0, h, r, on) => { const cv = document.createElement("canvas"); cv.width = WX * r; cv.height = h * r; const v = { x0: p * WX, y0, r }, c = on || cv.getContext("2d"); opsIn(v.x0, y0, v.x0 + WX, y0 + h).forEach((o) => paintOp(o, c, v)); return cv; }; },
     loading: () => [...lod.values()].some((t) => t.job && shown.has(t)),

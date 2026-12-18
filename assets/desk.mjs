@@ -229,11 +229,11 @@ function toast(text) {
 const wallMod = () => muralP || (muralP = Promise.all([import("/assets/mural.mjs"), fetch(desk.dataset.snap).then((r) => r.json()).catch(() => null), css("/assets/wall.css")]).then(([m, snap]) => (mural = m.createMural($("[data-mural]"), { snap, onExit: leaveWall }), wallScene(), mural)).catch((e) => { muralP = null; throw e; }));
 const css = (href) => new Promise((res) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = desk.dataset.wallcss || href; l.onload = l.onerror = res; document.head.append(l); });
 let camA = null, wallP = 0, entered = false;
-function camera(inward) {
-  const w = geo.wall, hole = mural.hole(), f = mural.entry(hole, wallP), u = w.h / 147, face = { x: w.x + 2 * u, y: w.y + 13 * u, w: 400 * u };
+function camera(inward, at) {
+  const w = geo.wall, hole = mural.hole(), f = at || mural.entry(hole, wallP), p = at ? at.p : wallP, u = w.h / 147, face = { x: w.x + 2 * u, y: w.y + 13 * u, w: 400 * u };
   const base = desk.getBoundingClientRect();
   const s = (f.ppu * 1000) / face.w, tx = hole.left + f.left - base.left - face.x * s, ty = hole.top + f.top - base.top - face.y * s;
-  const fx = face.x + face.w * (wallP + 0.5), fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 700, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
+  const fx = face.x + face.w * (p + 0.5), fy = w.y + w.h * 0.6, to = `translate(${tx}px,${ty}px) scale(${s})`, dur = calm ? 1 : inward ? 820 : 700, ease = inward ? "cubic-bezier(.6,0,.2,1)" : "cubic-bezier(.35,0,.15,1)";
   [world, stage].forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
   world.style.transformOrigin = "0 0"; stage.style.transformOrigin = `${fx}px ${fy}px`;
   const A = [{ transform: "none" }, { transform: to }], B = [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.45 }, { transform: "scale(2.6) translateY(90px)", opacity: 0 }];
@@ -261,7 +261,7 @@ async function leaveWall() {
   painting = false;
   if (!mural) { root.classList.remove("painting", "to-wall"); return; }
   const made = entered && mural.made();
-  if (entered) { mural.exit(); await camera(false).catch(() => {}); } else if (camA) { camA.forEach((a) => a.reverse()); await camA[0].finished.catch(() => {}); }
+  if (entered) { let at = mural.now(); if (at.p < -0.5 || at.p > 4.5) { const q = Math.max(0, Math.min(4, Math.round(at.p))); at = { ...mural.entry(mural.hole(), q), p: q }; } mural.exit(); await camera(false, at).catch(() => {}); } else if (camA) { camA.forEach((a) => a.reverse()); await camA[0].finished.catch(() => {}); }
   entered = false; if (painting) return;
   if (camA) camA.forEach((a) => a.cancel());
   root.classList.remove("painting", "to-wall");
