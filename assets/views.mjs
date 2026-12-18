@@ -115,7 +115,7 @@ export function explorer(ctx, key) {
 
 export function rocketsBody(ctx) {
   const R = ctx.rockets, kit = inSec(ctx, "rockets");
-  const fleet = R.fleet.map((r) => `<button class="card" type="button" data-rocket="${esc(r.id)}"><span class="card-i"><img src="${esc(cdnImg(r.image, 480))}" alt="" width="320" height="240" loading="lazy" decoding="async"><span class="flag">${esc(STATUS[r.state] || r.state)}</span></span><span class="card-t"><b>${esc(r.name)}</b></span></button>`).join("");
+  const fleet = R.fleet.map((r) => `<button class="card card-tall" type="button" data-rocket="${esc(r.id)}"><span class="card-i"><img src="${esc(cdnImg(r.image, 480))}" alt="" width="320" height="240" loading="lazy" decoding="async"><span class="flag">${esc(STATUS[r.state] || r.state)}</span></span><span class="card-t"><b>${esc(r.name)}</b></span></button>`).join("");
   const missions = R.missions.map((m) => `<tr><td>${esc(m.date ? m.date.split("-").reverse().join(".") : "date lost to time")}</td><td><b>${esc(m.name)}</b><br>${esc(m.note)}</td><td>${m.result === "success" ? "Success" : esc(m.result)}</td></tr>`).join("");
   return `<div class="xb"><p class="lead">${esc(R.lead)}</p>
 <h3>The fleet</h3><div class="cards">${fleet}</div>

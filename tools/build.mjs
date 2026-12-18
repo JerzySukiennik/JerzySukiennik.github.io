@@ -101,6 +101,7 @@ function page(route, meta) {
 <body>
 <div class="desk" id="desk" data-route="${esc(route)}" data-src="/assets/data.json?v=${ver("assets/data.json")}" data-snap="/assets/wall/wall.json?v=${ver("assets/wall/wall.json")}" data-wallcss="/assets/wall.css?v=${ver("assets/wall.css")}" data-chat="${esc(S.chatUrl)}" data-title="${esc(S.homeTitle)}">
 <main class="world" id="world" aria-label="The Gzowo Labs plot">
+<h1 class="vh">Gzowo Labs</h1>
 <canvas class="ground" aria-hidden="true"></canvas>
 <div class="stage" id="stage"><div class="props" id="props" aria-hidden="true"></div>${spots(ctx)}</div>
 </main>

@@ -6,7 +6,7 @@ import { calm } from "/assets/util.mjs";
 const CHIPS = ["What should I play first?", "Show me something weird", "How do the rockets fly?", "What can I do here?"];
 const HELLO = "Hi! Tell me what you are in the mood for and I will point you to the right thing.";
 
-export function create({ stage, desk }) {
+export function create({ stage, desk, data }) {
   const URL_ = document.getElementById("desk").dataset.chat;
   let g = null, sp = null, seen = true, t = 0, box = null, log = null, input = null, busy = false, hist = [], hi = 0, loop = 0;
   try { hist = JSON.parse(sessionStorage.getItem("gl-chat") || "[]").slice(-12); } catch (e) {}
@@ -19,9 +19,12 @@ export function create({ stage, desk }) {
   document.addEventListener("visibilitychange", run); addEventListener("gz:wall", () => setTimeout(run));
   function place() { const a = sp.S.a.idle, k = (g.person / 64) * 1.02 * g.robot.k; sp.scale(k); const w = a.w * k, h = a.h * k; btn.style.cssText = `left:${g.robot.x - w / 2}px;top:${g.robot.y - h + 4 * k}px;width:${w}px;height:${h}px;z-index:${Math.round(g.robot.zi)}${g.robot.off ? ";visibility:hidden" : ""}`; sp.el.style.transform = ""; }
 
+  let names = null; data().then((d) => (names = Object.fromEntries(d.projects.map((p) => [p.slug, p.name])))).catch(() => {});
+  /* a link in an answer opens its window and the chat steps aside */
+  addEventListener("gz:open", () => { if (box && !box.hidden) shut(); });
   function link(p, text) {
     const re = /\[([^\]]+)\]\((https:\/\/gzowo\.fun[^)\s]*|\/[^)\s]*)\)|(https:\/\/gzowo\.fun\/[^\s)]*)/g; let last = 0, m;
-    while ((m = re.exec(text))) { p.append(text.slice(last, m.index)); let h = "/"; try { h = new URL(m[2] || m[3], location.href).pathname; } catch (e) {} const a = document.createElement("a"); a.href = h; a.dataset.nav = ""; a.textContent = m[1] || m[3].replace("https://", ""); p.append(a); last = re.lastIndex; }
+    while ((m = re.exec(text))) { p.append(text.slice(last, m.index)); let h = "/"; try { h = new URL((m[2] || m[3]).replace(/[.,]+$/, ""), location.href).pathname; } catch (e) {} const slug = (h.match(/^\/p\/([a-z0-9-]+)\/?$/) || [])[1], pj = slug && names && names[slug]; const a = document.createElement("a"); a.href = h; a.dataset.nav = ""; a.textContent = m[1] || pj || m[3].replace("https://", "").replace(/[.,]+$/, ""); if (!m[1] && /[.,]$/.test(m[3])) { p.append(a); p.append(m[3].slice(-1)); last = re.lastIndex; continue; } p.append(a); last = re.lastIndex; }
     p.append(text.slice(last));
   }
   function bubble(who, text) { const e = document.createElement("div"); e.className = "msg " + who; if (who === "bot") link(e, text); else e.textContent = text; log.append(e); if (!calm) e.animate([{ transform: "translateY(10px) scale(.96)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.9,.3,1)" }); log.scrollTop = log.scrollHeight; return e; }

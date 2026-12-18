@@ -286,8 +286,11 @@ document.addEventListener("click", (e) => {
     ["[data-mascot]", () => { const off = store("gzowoAvatarOff") === "1"; store("gzowoAvatarOff", off ? "0" : "1"); menu(false); run("jurek", "set", off); }]].find(([s]) => hit(s));
   if (act) { e.preventDefault(); const el = hit(act[0]); if (!hit("[data-start]")) menu(false); act[1](el, e); return; }
 });
+/* on a touch screen, games that need a keyboard say so */
+addEventListener("gz:open", (e) => { if (!/^sec-(games|software)$/.test(e.detail) || !matchMedia("(pointer:coarse)").matches) return; fetch("/data/finder.json").then((r) => r.json()).then((T) => document.querySelectorAll(`[data-win="${e.detail}"] a.card[data-slug]`).forEach((c) => { const t = T[c.dataset.slug]; if (t && t.mob === 0) c.classList.add("kbd"); })).catch(() => {}); });
 const extra2 = (id) => (id === "reviews" ? (menu(false), show(winOf("reviews"))) : extra(id));
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && e.target.matches && e.target.matches("[data-search]") && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; e.target.dispatchEvent(new Event("input", { bubbles: true })); return; }
   if (painting) { if (e.key === "Escape" && !entered) leaveWall(); return; }
   if (e.key === "Escape") { if (menuOpen) menu(false); else if (mods.chat && mods.chat.value && mods.chat.value.isOpen && mods.chat.value.isOpen()) mods.chat.value.close(); else if (current()) close(); else if (mods.fishing && mods.fishing.value) mods.fishing.value.cancel(); }
   if (e.key === "/" && !e.target.closest("input,textarea")) { const s = current() && $("[data-search]", current()); if (s) { e.preventDefault(); s.focus(); } }
@@ -319,7 +322,7 @@ setTimeout(() => {
     root.classList.add("ready");
     idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1") load("jurek"); }, 250);
     idle(() => load("billboard"), 900);
-    idle(visit, 2500);
+    idle(visit, 2500); idle(() => data(), 1500);
     idle(() => still(() => wallMod().then(() => still(() => !painting && mural.warm())).catch(() => {})), 7000);
     if (location.hash === "#guestbook") run("book");
   });

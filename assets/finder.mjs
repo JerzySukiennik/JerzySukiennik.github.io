@@ -52,7 +52,7 @@ export function create({ data }) {
       f.innerHTML = ASK[w.dataset.sec].map(([k, t, o]) => `<fieldset data-k="${k}"><legend>${t}</legend>${o.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${S.pick[k] === v}">${esc(l)}</button>`).join("")}</fieldset>`).join("") + `<p class="finder-n" role="status"></p>`;
       f.hidden = false;
       if (!calm) f.animate([{ height: 0, opacity: 0 }, { height: f.offsetHeight + "px", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.2,.9,.25,1)" });
-      if (!f.dataset.on) { f.dataset.on = "1"; f.addEventListener("click", async (e) => { const v = e.target.closest("[data-v]"); if (!v) return; const k = v.closest("[data-k]").dataset.k, P = get(w).pick; if (P[k] === v.dataset.v) delete P[k]; else P[k] = v.dataset.v; f.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(P[x.closest("[data-k]").dataset.k] === x.dataset.v))); await ready().catch(() => {}); apply(w); }); }
+      if (!f.dataset.on) { f.dataset.on = "1"; f.addEventListener("click", async (e) => { const v = e.target.closest("[data-v]"); if (!v) return; const k = v.closest("[data-k]").dataset.k, P = get(w).pick; if (P[k] === v.dataset.v) delete P[k]; else P[k] = v.dataset.v; f.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(P[x.closest("[data-k]").dataset.k] === x.dataset.v))); await ready().catch(() => {}); apply(w); if (document.documentElement.classList.contains("tall") && Object.keys(P).length === ASK[w.dataset.sec].length) { const c = w.querySelector("[data-cards]"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); } }); }
       ready().catch(() => {});
     },
   };

@@ -69,7 +69,8 @@ export function layoutScene(V, H, phone, map = MAP) {
   for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   g.track = { pts, len, total: len[len.length - 1] };
   const near = ([x, y]) => { let b = 0, bd = Infinity; pts.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; b = i; } }); return len[b]; };
-  g.stations = g.stops.filter((key) => !g.places[key].off).map((key) => ({ key, s: near([g.places[key].cx, g.places[key].base]) }));
+  /* he waits beside a building, not in front of its door */
+  g.stations = g.stops.filter((key) => !g.places[key].off).map((key) => { const o = g.places[key]; return { key, s: Math.min(len[len.length - 1], near([o.cx, o.base]) + o.w * 0.42) }; });
   const L = g.places.lab, D = L.flip ? [1 - LAB_DOOR[1], 1 - LAB_DOOR[0], LAB_DOOR[2], LAB_DOOR[3]] : LAB_DOOR, dw = L.w * (D[1] - D[0]), dh = L.h * (D[3] - D[2]), [fx, fy] = bend(L, L.x + (L.w * (D[0] + D[1])) / 2, L.y + L.h * D[3]);
   g.door = { x: fx - dw / 2, y: fy - dh, w: dw, h: dh, base: L.zi, css: bendCss(L, false) };
   if (!g.stations.length) g.stations = [{ key: "think", s: g.track.total * 0.3 }, { key: "think2", s: g.track.total * 0.7 }];
@@ -97,7 +98,7 @@ export function soilAt(g, x, y) { for (let i = g.soil.length - 1; i >= 0; i--) {
 export function groundOf(g, q = 2) {
   const s = g.s, wide = (P, n, w) => spline(P.map((v) => [v[0], v[1]]), n).map((v, i) => { const t = i / n, j = Math.min(P.length - 2, Math.floor(t)); return [v[0], v[1], w * ((P[j][2] ?? 1) + ((P[j + 1][2] ?? 1) - (P[j][2] ?? 1)) * Math.min(1, t - j))]; });
   const roads = [...(g.off.has("path") ? [] : [wide(g.path, 14, 1)]), ...g.spurs.filter((_, i) => i || !g.off.has("pier")).map((l) => wide(l, 8, 0.8)), ...(g.off.has("lane") ? [] : [wide(g.lane, 6, 0.95)])].map((p) => ({ p, r: g.width / 2 }));
-  const shades = []; standing(g).forEach((o) => { shades.push([o.cx + o.w * 0.1, o.base - 2 * s, o.w * (/tree|pine/.test(o.n) ? 0.42 : 0.6), Math.min(15 * s, o.w * 0.09), 0.62]); const w = Math.max(4 * s, (o.w / 56) * 2.4); o.feet.forEach(([x, y]) => shades.push([x + 1.5 * s, y + 1.5 * s, w, 5.5 * s, 0.95])); });
+  const shades = []; standing(g).forEach((o) => { const tree = /tree|pine/.test(o.n); shades.push([o.cx + o.w * 0.16, o.base - 2 * s, o.w * (tree ? 0.42 : 0.6), Math.min(15 * s, o.w * 0.09), 0.78]); if (!tree && o.w > 60 * s) shades.push([o.cx + o.w * 0.06, o.base + 1 * s, o.w * 0.52, 4 * s, 1]); const w = Math.max(4 * s, (o.w / 56) * 2.4); o.feet.forEach(([x, y]) => shades.push([x + 1.5 * s, y + 1.5 * s, w, 5.5 * s, 0.95])); });
   if (!g.robot.off) shades.push([g.robot.x + 5 * s, g.robot.y, 40 * s * g.robot.k, 9 * s * g.robot.k, 0.8]); if (!g.wall.off) shades.push([g.W / 2 + g.wall.x, g.wall.y + g.wall.h + 2 * s, g.W * 4, 12 * s, 0.9]);
   const d = g.places.dock; if (!d.off) shades.push([d.cx, d.base - 3 * s, d.w * 0.5, 13 * s, 0.8]); g.kayaks.forEach(([x, y], i) => g.off.has("kayak" + i) || shades.push([x, y + 1 * s, 58 * s, 6 * s, 0.8])); g.boats.forEach((b) => shades.push([b.cx, b.base - 2 * s, b.w * 0.5, 7 * s, 0.8]));
   /* the launch site stands on a concrete slab, burnt under the engines */

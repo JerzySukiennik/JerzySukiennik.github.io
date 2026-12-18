@@ -7,7 +7,7 @@
    page underneath does not grow by a hundred reviews. */
 
 (function () {
-  var DB = "https://raft-e8d47-default-rtdb.firebaseio.com";
+  var DB = "https://raft-e8d47-default-rtdb.firebaseio.com", LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), PATH = LOCAL ? "/reviewsDev.json" : "/reviews.json";
   var COOLDOWN = 60 * 1000; // one post a minute, per browser
 
   var box = document.querySelector("[data-rev]");
@@ -131,7 +131,7 @@
     var payload = { s: picked, m: message.slice(0, 400), t: { ".sv": "timestamp" } };
     if (name) payload.n = name;
 
-    fetch(DB + "/reviews.json", { method: "POST", body: JSON.stringify(payload) })
+    fetch(DB + PATH, { method: "POST", body: JSON.stringify(payload) })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("refused")); })
       .then(function (out) {
         try { localStorage.setItem("gl-rev-last", String(Date.now())); } catch (err) {}
