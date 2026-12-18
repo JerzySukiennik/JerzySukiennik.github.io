@@ -229,3 +229,4 @@ html.flying,html.flying body{touch-action:none;overscroll-behavior:none}
 @keyframes fly-by{0%{transform:translate(0,0)}45%{transform:translate(calc(var(--trip)*.45),-18px)}55%,100%{transform:translate(var(--trip),6px)}}
 .pet{animation:fade-in .25s ease-out}@keyframes fade-in{from{opacity:0}}.kayak:not(.out) .spr{animation:drift-in .6s cubic-bezier(.2,.9,.25,1) backwards,bob 2.8s 0.6s ease-in-out infinite alternate}@keyframes drift-in{from{transform:translateX(-24px);opacity:0}}
 html.tall .win .tb{touch-action:none;position:relative}html.tall .win .tb::after{content:"";position:absolute;left:50%;top:3px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:rgba(255,255,255,.55)}
+.flypic{position:fixed;z-index:60;object-fit:cover;transform-origin:0 0;pointer-events:none;box-shadow:0 0 0 2px var(--ink)}

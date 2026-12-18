@@ -100,6 +100,12 @@ function make(spec, dynamic = true) {
 const toSrc = (el, src) => { const r = src && src.isConnected ? src.getBoundingClientRect() : null, b = el.getBoundingClientRect(); return r && r.width && b.width ? `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top + r.height / 2 - b.top - b.height / 2}px) scale(${Math.max(0.45, Math.min(0.9, r.width / b.width))})` : "translate(0px,26px) scale(.96)"; };
 const asIs = (el) => { const c = getComputedStyle(el); return { transform: c.transform === "none" ? "translate(0px,0px) scale(1)" : c.transform, opacity: +c.opacity }; };
 const SPRING = CSS.supports("transition-timing-function", "linear(0,1)") ? "linear(0,.05,.159,.287,.414,.528,.627,.708,.775,.827,.868,.9,.925,.944,.958,.969,.977,.983,.987,.991,.993,.995,.996,.997,1)" : "cubic-bezier(.2,.9,.25,1)";
+/* a picture flies from where it was to where it will be: card to project and back */
+function flyPic(a, b) {
+  const im = a && a.querySelector("img"), A = a && a.getBoundingClientRect(), B = b && b.getBoundingClientRect(); if (calm || !im || !A || !A.width || !B || !B.width) return;
+  const f = im.cloneNode(); f.removeAttribute("loading"); f.className = "flypic"; f.style.cssText = `left:${A.left}px;top:${A.top}px;width:${A.width}px;height:${A.height}px`; document.body.append(f); b.style.visibility = "hidden";
+  f.animate([{ transform: "none" }, { transform: `translate(${B.left - A.left}px,${B.top - A.top}px) scale(${B.width / A.width},${B.height / A.height})` }], { duration: 420, easing: SPRING, fill: "forwards" }).finished.then(() => { b.style.visibility = ""; f.remove(); }).catch(() => { b.style.visibility = ""; f.remove(); });
+}
 function show(el) {
   const old = current(), src = from; from = null;
   if (old === el) return el;
@@ -117,6 +123,7 @@ function show(el) {
     el.animate([{ opacity: a.opacity }, { opacity: 1 }], { duration: 120, easing: "linear" });
   }
   el.querySelector(".wb").scrollTop = el.dataset.top || 0;
+  if (old) { const card = src && src.closest && src.closest(".card"), shot = el.querySelector(".pj-shot"); if (card && shot && old.contains(card)) flyPic(card.querySelector(".card-i"), shot); else if (old.querySelector(".pj-shot") && old.dataset.route) { const back = el.querySelector(`a.card[href="${CSS.escape(old.dataset.route)}"]`); if (back) flyPic(old.querySelector(".pj-shot"), back.querySelector(".card-i")); } }
   if (matchMedia("(hover:hover)").matches) el.setAttribute("tabindex", "-1"), el.focus({ preventScroll: true });
   emit("gz:open", el.dataset.win);
   return el;

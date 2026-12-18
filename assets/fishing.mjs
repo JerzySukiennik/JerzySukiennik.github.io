@@ -99,7 +99,7 @@ export function create({ stage, desk }) {
     window.gzRipple(to[0], to[1], 46 * g.s);
     state = "waiting";
     const bite = R(2400, 6500); let t = 0;
-    while (t < bite) { const d = Math.min(bite - t, R(800, 1600)); await wait(d); if (me !== run) return; t += d; if (t < bite) { float.classList.remove("nib"); void float.offsetWidth; float.classList.add("nib"); } }
+    while (t < bite) { const d = Math.min(bite - t, R(800, 1600)); await wait(d); while (document.hidden && me === run) await wait(300); if (me !== run) return; t += d; if (t < bite) { float.classList.remove("nib"); void float.offsetWidth; float.classList.add("nib"); } }
     state = "bite"; float.classList.add("bite"); window.gzRipple(at[0], at[1], 70 * g.s); emit("gz:bite");
     const ok = await new Promise((res) => { hooked = res; setTimeout(() => res(false), 1400); });
     if (me !== run) return;
