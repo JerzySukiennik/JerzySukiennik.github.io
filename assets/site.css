@@ -93,7 +93,7 @@ html.js:not(.laid) .world>*{display:none}
 .logo .full{fill:#fff}.logo .draw{display:none;fill:none;stroke:#fff;stroke-width:27;stroke-linecap:round;stroke-linejoin:round}
 html.js:not(.ready) .spot .spr,html.js:not(.ready) .pad,html.js:not(.ready) .prop,html.js:not(.ready) .lb{opacity:0}
 html.js .spot .spr{transition:transform .28s cubic-bezier(.2,1.5,.4,1),opacity .18s}
-html.js.ready .spot:not(.kayak) .spr,html.js.ready .pad{animation:rise .5s cubic-bezier(.2,1.3,.35,1) backwards;animation-delay:calc(var(--i,0)*34ms)}
+html.js.ready .spot:not(.kayak) .spr,html.js.ready .pad,html.js.ready .prop{animation:rise .5s cubic-bezier(.2,1.3,.35,1) backwards;animation-delay:calc(var(--i,0)*34ms)}
 @keyframes rise{from{transform:translateY(34px) scaleY(.82);opacity:0}}
 /* the logo writes itself, stroke by stroke, then the clean outline takes over */
 html.js .logo .full{animation:full 1ms 1.58s backwards}@keyframes full{from{opacity:0}}
@@ -227,3 +227,5 @@ html.flying,html.flying body{touch-action:none;overscroll-behavior:none}
 .drag b{background-size:200% 100%;image-rendering:pixelated;animation:flap .08s steps(2) infinite}
 .birds{pointer-events:none;animation:fly-by 46s linear infinite;animation-delay:-8s}.birds b{position:absolute;width:calc(var(--s,1)*11px);height:calc(var(--s,1)*7px);background-size:200% 100%;image-rendering:pixelated;animation:flap .5s steps(2) infinite}
 @keyframes fly-by{0%{transform:translate(0,0)}45%{transform:translate(calc(var(--trip)*.45),-18px)}55%,100%{transform:translate(var(--trip),6px)}}
+.pet{animation:fade-in .25s ease-out}@keyframes fade-in{from{opacity:0}}.kayak:not(.out) .spr{animation:drift-in .6s cubic-bezier(.2,.9,.25,1) backwards,bob 2.8s 0.6s ease-in-out infinite alternate}@keyframes drift-in{from{transform:translateX(-24px);opacity:0}}
+html.tall .win .tb{touch-action:none;position:relative}html.tall .win .tb::after{content:"";position:absolute;left:50%;top:3px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:rgba(255,255,255,.55)}

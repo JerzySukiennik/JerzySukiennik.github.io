@@ -946,7 +946,7 @@ export function createMural(el, opts) {
     let f = document.querySelector(".wall-flash");
     if (!f) { f = document.createElement("div"); f.className = "wall-flash"; f.setAttribute("role", "status"); document.body.appendChild(f); }
     f.textContent = msg; f.hidden = false;
-    const rb = active && chrome && chrome.querySelector("[data-rb]");
+    const rb = active && chrome && (chrome.querySelector(".rb2:not([hidden])") || chrome.querySelector("[data-rb]"));
     f.style.top = rb ? Math.round(rb.getBoundingClientRect().bottom + 10) + "px" : "";
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => { f.hidden = true; }, 2600);
@@ -2699,6 +2699,17 @@ export function createMural(el, opts) {
     cy = ybot - ytop <= 2 * hh ? (ytop + ybot) / 2 : clamp(cy, ytop + hh, ybot - hh);
   }
 
+  /* zoom glides: each frame covers 22 % of what is left, a new notch only moves the goal */
+  let zGoal = 0, zAt = null, zRaf = 0;
+  function glide(f, sx, sy) { zGoal = clamp((zRaf ? zGoal : Z) * f, MINZ, MAXZ); zAt = [sx, sy]; if (!zRaf) zRaf = requestAnimationFrame(zStep); }
+  function zStep() { zRaf = 0; if (!active) return; const l = Math.log(zGoal / Z); if (Math.abs(l) < 0.004) { zoomAt(zGoal / Z, ...zAt); step(); return; } zoomAt(Math.exp(l * 0.22), ...zAt); step(); zRaf = requestAnimationFrame(zStep); }
+  /* on a phone the colour, size and undo get a row of their own instead of hiding off the screen */
+  function bars() {
+    const tall = document.documentElement.classList.contains("tall"), rb = chrome.querySelector("[data-rb]"), keep = ["Size", "Color", "History"], groups = [...chrome.querySelectorAll(".rb-g")].filter((g) => keep.includes(g.querySelector(".rb-n").textContent));
+    let rb2 = chrome.querySelector(".rb2"); if (!rb2) { rb2 = document.createElement("div"); rb2.className = "rb rb2"; rb.after(rb2); }
+    if (tall) groups.forEach((g) => rb2.append(g)); else { const view = [...rb.querySelectorAll(".rb-g")].find((g) => g.querySelector(".rb-n").textContent === "View"); groups.forEach((g) => rb.insertBefore(g, view)); }
+    rb2.hidden = !tall;
+  }
   function zoomAt(f, sx, sy) {
     const r = view.getBoundingClientRect(), [ux, uy] = wallPoint(sx, sy);
     Z = clamp(Z * f, MINZ, MAXZ);
@@ -2712,7 +2723,7 @@ export function createMural(el, opts) {
 
   function place() {
     viewBox = null;
-    const rb = chrome.querySelector("[data-rb]");
+    bars(); const rb = chrome.querySelector(".rb2:not([hidden])") || chrome.querySelector("[data-rb]");
     if (rb) chrome.style.setProperty("--rbb", Math.round(rb.getBoundingClientRect().bottom - chrome.getBoundingClientRect().top) + "px");
     const r = view.parentNode.getBoundingClientRect(), f = frame(r.width, r.height);
     W = r.width; H = r.height; k0 = f.k; faceTop = f.top;
@@ -2724,10 +2735,11 @@ export function createMural(el, opts) {
     cursor();
   }
 
+  let vx = 0, vy = 0;
   function stride(t) {
-    const dt = Math.min(0.05, Math.max(0, (t - walkT) / 1000)), dx = keys.d - keys.a, dy = keys.s - keys.w, dz = keys.e - keys.q;
-    walkT = t;
-    if (!dx && !dy && !dz) { walkRaf = 0; return; }
+    const dt = Math.min(0.05, Math.max(0, (t - walkT) / 1000)), kx = keys.d - keys.a, ky = keys.s - keys.w, dz = keys.e - keys.q, ease_ = (v, k) => v + (k - v) * Math.min(1, dt / (k ? 0.14 : 0.26) * 2.2);
+    walkT = t; vx = ease_(vx, kx); vy = ease_(vy, ky); const dx = Math.abs(vx) < 0.01 && !kx ? 0 : vx, dy = Math.abs(vy) < 0.01 && !ky ? 0 : vy;
+    if (!dx && !dy && !dz) { walkRaf = 0; vx = vy = 0; return; }
     const r = view.getBoundingClientRect();
     if (dz) zoomAt(Math.pow(2.6, dz * dt), r.left + W / 2, r.top + H / 2);
     cx += (dx * SPEED * dt) / Z;
@@ -2933,7 +2945,7 @@ export function createMural(el, opts) {
       if (b.hasAttribute("data-caps")) { if (caps.hidden) openCaps(); else caps.hidden = true; pick.close(); colPop.hidden = true; sampling = false; sync(); return; }
       if (b.hasAttribute("data-mat")) { if (kindPick.hidden) openMats(); else kindPick.hidden = true; return; }
       if (b.hasAttribute("data-cancur")) { canCursor = !canCursor; try { localStorage.setItem("gl-wall-can", canCursor ? "1" : "0"); } catch (err) {} sync(); return; }
-      if (b.dataset.zoom) { const r = view.getBoundingClientRect(); zoomAt(b.dataset.zoom === "in" ? 2 : 0.5, r.left + W / 2, r.top + H / 2); return; }
+      if (b.dataset.zoom) { const r = view.getBoundingClientRect(); glide(b.dataset.zoom === "in" ? 2 : 0.5, r.left + W / 2, r.top + H / 2); return; }
       if (b.dataset.tool) {
         const t = b.dataset.tool;
         if (t === "stencil") { if (!sheets.some(inView) || tool === "stencil") { pick.toggle(); if (pick.shown) { colPop.hidden = true; sampling = false; } } }
@@ -2954,8 +2966,7 @@ export function createMural(el, opts) {
       if (lapse) return;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1;
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) { cx += (e.deltaX * unit) / (k0 * Z); clampView(); present(); step(); return; }
-      zoomAt(Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.012 : 0.0022)), e.clientX, e.clientY);
-      step();
+      const f = Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.012 : 0.0022)); if (Math.abs(e.deltaY * unit) > 40) glide(f, e.clientX, e.clientY); else { zoomAt(f, e.clientX, e.clientY); step(); }
       placeRing(e);
     }, { passive: false });
 
@@ -3227,6 +3238,7 @@ export function createMural(el, opts) {
       if (!chrome) build();
       chrome.hidden = false; chrome.classList.remove("out"); chrome.style.visibility = ""; chrome.classList.remove("in"); void chrome.offsetWidth; chrome.classList.add("in"); active = true; made = 0; said = "";
       view.hidden = false;
+      if (TOUCH && document.documentElement.classList.contains("tall")) setTimeout(() => active && flash("Two fingers walk and pinch to zoom."), 900);
       Z = 1; k0 = 0;
       place();
       const E = entry({ width: W, height: H }, p);

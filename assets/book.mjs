@@ -6,7 +6,7 @@ const PATH = LOCAL ? "guestbookDev" : "guestbook", PER = 4, MAX = 300;
 const when = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
 
 export function create({ desk }) {
-  let list = null, at = 0, el = null, busy = false;
+  let list = null, at = 0, el = null, busy = false, pend = 0;
   const load = () => fetch(`${DB}/${PATH}.json?orderBy=%22$key%22&limitToLast=400`).then((r) => r.json()).then((d) => { list = Object.keys(d || {}).map((k) => d[k]).filter((e) => e && typeof e.n === "string" && typeof e.m === "string" && !bad(e.n) && !bad(e.m)).reverse(); });
   const narrow = () => innerWidth < 760;
   const pages = () => { const p = [signPage()]; const L = list || []; for (let i = 0; i < Math.max(1, Math.ceil(L.length / PER)); i++) p.push(readPage(L.slice(i * PER, i * PER + PER), i)); if (!narrow() && p.length % 2) p.push('<div class="pg-empty"></div>'); return p; };
@@ -22,7 +22,7 @@ export function create({ desk }) {
     el.querySelector(".book-c").textContent = list ? `${list.length} ${list.length === 1 ? "signature" : "signatures"}` : "";
   }
   async function turn(d) {
-    if (busy) return; const n = narrow() ? 1 : 2, P = pages(), to = at + d * n; if (to < 0 || to >= P.length) return;
+    if (busy) { pend = d; return; } const n = narrow() ? 1 : 2, P = pages(), to = at + d * n; if (to < 0 || to >= P.length) return;
     if (calm) { at = to; draw(); return; }
     busy = true;
     const book = el.querySelector(".book"), leaf = document.createElement("div"); leaf.className = "leaf " + (d > 0 ? "next" : "prev") + (n === 1 ? " one" : "");
@@ -33,7 +33,7 @@ export function create({ desk }) {
     book.append(leaf); leaf.querySelectorAll("input,textarea,button").forEach((x) => (x.tabIndex = -1));
     const A = "rotateY(0)", B = n === 1 ? "rotateY(-125deg)" : "rotateY(-180deg)";
     await leaf.animate(d > 0 ? [{ transform: A }, { transform: B }] : [{ transform: B }, { transform: A }], { duration: 620, easing: "cubic-bezier(.45,.05,.2,1)", fill: "forwards" }).finished.catch(() => {});
-    leaf.remove(); draw(); busy = false;
+    leaf.remove(); draw(); busy = false; if (pend) { const q = pend; pend = 0; setTimeout(() => turn(q), 30); }
   }
   async function sign(f) {
     const say = (t, b) => { const s = f.querySelector(".sign-s"); s.textContent = t; s.classList.toggle("bad", !!b); }, n = f.n.value.trim().replace(/\s+/g, " "), m = f.m.value.trim();

@@ -108,6 +108,7 @@ function show(el) {
   el.hidden = false;
   el.classList.remove("is-out");
   root.classList.add("has-win");
+  if (geo && geo.mode === "tall") el.style.translate = "";
   el.getAnimations().forEach((a) => a.cancel());
   el._src = old && !(src && src.matches(".spot")) ? old._src : src || (turned ? el._src : null);
   if (!calm) {
@@ -182,7 +183,12 @@ async function extra(id) {
 /* windows move by their title bar */
 wins.addEventListener("pointerdown", (e) => {
   const bar = e.target.closest(".tb"), w = bar && bar.closest(".win");
-  if (!w || geo.mode === "tall" || e.button || e.target.closest("button,a")) return;
+  if (!w || e.button || e.target.closest("button,a")) return;
+  /* on a phone a window is a sheet: pull it down by its title bar to close it */
+  if (geo.mode === "tall") { const y0 = e.clientY, hgt = w.offsetHeight; let dy = 0, last = [[e.timeStamp, 0]]; bar.setPointerCapture(e.pointerId);
+    const mv = (m) => { const d = m.clientY - y0; dy = d < 0 ? -Math.pow(-d, 0.75) * 0.55 : d; w.style.translate = `0 ${dy}px`; last.push([m.timeStamp, d]); if (last.length > 5) last.shift(); };
+    const up_ = () => { bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up_); bar.removeEventListener("pointercancel", up_); const [t0, d0] = last[0], [t1, d1] = last[last.length - 1], v = (d1 - d0) / Math.max(1, t1 - t0); if (dy + v * 200 > hgt * 0.35) close(); else { w.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: 320, easing: SPRING }); w.style.translate = ""; } };
+    bar.addEventListener("pointermove", mv); bar.addEventListener("pointerup", up_); bar.addEventListener("pointercancel", up_); return; }
   const [px, py] = (w.style.translate || "0px 0px").split(" ").map(parseFloat), r = w.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
   bar.setPointerCapture(e.pointerId);
   const move = (m) => { const dx = Math.max(90 - r.right, Math.min(innerWidth - 90 - r.left, m.clientX - x0)), dy = Math.max(-r.top, Math.min(innerHeight - 100 - r.top, m.clientY - y0)); w.style.translate = `${px + dx}px ${(py || 0) + dy}px`; };

@@ -48,7 +48,7 @@ export function create({ data }) {
     async toggle(w) {
       const b = w.querySelector("[data-finder]"), f = w.querySelector("[data-finder-box]"), S = get(w), open = f.hidden;
       b.setAttribute("aria-expanded", String(open));
-      if (!open) { f.hidden = true; if (Object.keys(S.pick).length) { S.pick = {}; apply(w); } return; }
+      if (!open) { const done = () => { f.hidden = true; if (Object.keys(S.pick).length) { S.pick = {}; apply(w); } }; if (calm) return done(); f.getAnimations().forEach((a) => a.cancel()); f.animate([{ height: f.offsetHeight + "px", opacity: 1 }, { height: 0, opacity: 0 }], { duration: 240, easing: "cubic-bezier(.4,0,.2,1)" }).finished.then(done).catch(() => {}); return; }
       f.innerHTML = ASK[w.dataset.sec].map(([k, t, o]) => `<fieldset data-k="${k}"><legend>${t}</legend>${o.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${S.pick[k] === v}">${esc(l)}</button>`).join("")}</fieldset>`).join("") + `<p class="finder-n" role="status"></p>`;
       f.hidden = false;
       if (!calm) f.animate([{ height: 0, opacity: 0 }, { height: f.offsetHeight + "px", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.2,.9,.25,1)" });

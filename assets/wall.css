@@ -184,3 +184,5 @@ html.tall .wv-mat>[data-mh="sw"],html.tall .wv-mat>[data-mh="se"]{bottom:-12px}
 .paint>.tb{background:#8a3a24!important}
 .paint .stb .btn{min-height:32px}
 .paint.out{pointer-events:none}.paint.out>*{pointer-events:none}.paint.out>.tb,.paint.out>.rb{transform:translateY(-160px);transition:transform .22s cubic-bezier(.4,0,1,1)}.paint.out>.stb{transform:translateY(60px);transition:transform .22s cubic-bezier(.4,0,1,1)}.paint.out .wv{opacity:0;transition:opacity .18s}
+html.tall .paint .rb[data-rb]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}html.tall .paint .rb2{justify-content:space-between;overflow-x:hidden}html.tall .paint .rb2 .rb-n{display:none}
+html.tall .paint .rb2 .rb-rec{grid-template-columns:repeat(3,19px)}html.tall .paint .rb2 .rb-rec button:nth-child(n+7){display:none}html.tall .paint .rb2 [data-lapse]{display:none}html.tall .paint .rb2 .rb-dot{width:34px;height:34px}html.tall .paint .rb2 .rb-size input{width:78px}html.tall .paint .rb2 .rb-g{padding:0 2px}

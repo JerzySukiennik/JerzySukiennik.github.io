@@ -30,7 +30,7 @@ export function create({ stage, world }) {
      free  stands, talks or strolls between the buildings      go    on his way to something
      leap  in the air between the bank and a boat              boat  paddling
      fish  at the end of the dock, until the fishing lets him go */
-  let mode = "free", talk = "idle", want = null, boat = null, air = null, dry = null, ramp = 0, quiet = false, moved = false, away = false;
+  let entered = false, mode = "free", talk = "idle", want = null, boat = null, air = null, dry = null, ramp = 0, quiet = false, moved = false, away = false;
   const trail = [], drift = new Map(), rock = [9, 9, 9], pos = [], water = () => [g.river[0], g.river[1]];
   const VMAX = 150, VFAST = 235, ACC = 120, BRAKE = 160;
 
@@ -158,6 +158,8 @@ export function create({ stage, world }) {
     boats.forEach((b, n) => { const K = SPRITES["kayak" + (n + 1)], h = K.t * g.s, w = (h * K.w) / K.h, [x, y] = g.kayaks[n]; b.style.cssText = `left:${x - w / 2}px;top:${y - h}px;width:${w}px;height:${h}px;z-index:${Math.round(y)}${g.off.has("kayak" + n) ? ";visibility:hidden" : ""}`; rims[n].style.cssText = b.style.cssText; rims[n].firstChild.style.clipPath = FRONT[n]; rims[n].style.zIndex = Math.round(y) + 2; rims[n].hidden = true; b.classList.remove("out"); });
     if (!sp) return;
     sp.el.style.clipPath = sp.el.style.scale = ""; sp.scale(g.person / 64); oar.scale(g.person / 64); oar.el.hidden = true; s = part === null ? (g.stations.length > 1 ? (g.stations[0].s + g.stations[1].s) / 2 : g.track.total * 0.4) : part * g.track.total; const [x, y] = on_(s); sp.play("idle", 5); sp.at(x, y); wake();
+    /* the first time he walks in from the edge of the plot */
+    if (!entered && part === null && g.mode === "wide" && !calm) { entered = true; const goal_ = s; s = 0; sp.at(...on_(0)); go = { s: goal_, off: [], run: false, done: () => { mode = "free"; talk = "talk"; until = performance.now() + 1200; sp.play("wave", 10); say(["Welcome to the plot.", "Hi! Look around."], 2200); } }; mode = "go"; }
   }
   /* the ground: he walks to where you click, in a boat he paddles there, and empty water splashes */
   world.addEventListener("click", (e) => {
