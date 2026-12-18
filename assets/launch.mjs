@@ -13,7 +13,7 @@ function blob(r, col) {
   for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt((r + 0.35) ** 2 - y * y)); x.fillRect(r - w, y + r, w * 2 + 1, 1); }
   disc.set(key, c); return c;
 }
-const FIRE = ["#ffffff", "#f3fbff", "#fff3b8", "#ffd24a", "#ff9a2e", "#f0641e", "#8e3a2a"], SMOKE = [["#b7642f", "#ffb765", "#ffe7a8"], ["#9a8d93", "#d8cfcf", "#fff6e6"], ["#8e9ab8", "#d3dbea", "#ffffff"], ["#97a6c6", "#dbe4f1", "#f7fbff"]];
+const FIRE = ["#ffffff", "#f3fbff", "#fff3b8", "#ffd24a", "#ff9a2e", "#f0641e", "#8e3a2a"], SMOKE = [["#b7642f", "#ffb765", "#ffe7a8", "#7a3a1c"], ["#9a8d93", "#d8cfcf", "#fff6e6", "#6e6470"], ["#8e9ab8", "#d3dbea", "#ffffff", "#6a7596"], ["#97a6c6", "#dbe4f1", "#f7fbff", "#74829f"]];
 const ease = (u) => u * u * (3 - 2 * u), out3 = (u) => 1 - (1 - u) ** 3, lerp = (a, b, u) => a + (b - a) * u;
 
 export function create({ stage, world, desk }) {
@@ -69,7 +69,7 @@ export function create({ stage, world, desk }) {
       else if (p.t === "f") { p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > gy) { p.y = gy; p.vx = (Math.random() < 0.5 ? -1 : 1) * R(160, 420) * u; p.vy = -R(0, 30) * u; } F.push(p); }
       else { p.vy += 520 * u * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > gy) { p.y = gy; p.vy *= -0.35; p.vx *= 0.6; } E.push(p); } return true; });
     const size = (p) => { const t = p.a / p.life, q = Math.min(1, p.a * 1.9); return (p.r + (p.r1 - p.r) * (1 - (1 - q) ** 2)) * (t > 0.62 ? 1 - (t - 0.62) / 0.38 : 1); }, tone = (p) => SMOKE[Math.min(3, p.hot + (p.a > 0.28 ? 1 : 0) + (p.a > 0.8 ? 1 : 0))];
-    for (let pass = 0; pass < 3; pass++) for (const p of S) { const r = size(p); if (r < 0.8) continue; const q = pass === 0 ? r : pass === 1 ? r * 0.84 : r * 0.46, o = pass === 0 ? 0 : pass === 1 ? r * 0.15 : r * 0.36, b = blob(q, tone(p)[pass]); c.drawImage(b, (p.x - o - b.width / 2) | 0, (p.y - o - b.height / 2) | 0); }
+    for (let pass = 0; pass < 3; pass++) for (const p of S) { const r = size(p); if (r < 0.8) continue; if (!pass) { const e = blob(r + 1, tone(p)[3]); c.drawImage(e, (p.x - e.width / 2) | 0, (p.y - e.height / 2 + 1) | 0); } const q = pass === 0 ? r : pass === 1 ? r * 0.84 : r * 0.46, o = pass === 0 ? 0 : pass === 1 ? r * 0.15 : r * 0.36, b = blob(q, tone(p)[pass]); c.drawImage(b, (p.x - o - b.width / 2) | 0, (p.y - o - b.height / 2) | 0); }
     jets.forEach((j) => { const [x, y] = j.at(); [[22, 0.22]].forEach(([r, al]) => { c.globalAlpha = al * j.power * R(0.8, 1.1); const b = blob(r * u, "#ffd98a"); c.drawImage(b, (X(x) - b.width / 2) | 0, (Y(y) + 24 * u - b.height / 2) | 0); }); c.globalAlpha = 1; });
     F.sort((a, b) => b.a / b.life - a.a / a.life); for (const p of F) { const t = p.a / p.life, b = blob(p.r * (1 - t * 0.7), FIRE[Math.min(6, Math.floor(t * 7))]); c.drawImage(b, (p.x - b.width / 2) | 0, (p.y - b.height / 2) | 0); }
     jets.forEach(flame);
