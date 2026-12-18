@@ -3,6 +3,29 @@
   "projects": [
     {
       "hidden": false,
+      "slug": "tesla-circuit-studio",
+      "name": "Tesla Circuit Studio",
+      "category": "Game",
+      "status": "live",
+      "year": "2026",
+      "url": "https://tesla-circuit.gzowo.fun/studio.html",
+      "repo": "https://github.com/JerzySukiennik/tesla-circuit",
+      "blurb": "Turn hand-built Tesla models under studio lights, from the 2008 Roadster to the 2026 rocket Roadster and Cybercab.",
+      "body": [
+        "Tesla Circuit Studio is a showroom for every model from the Tesla Circuit driving sandbox: three Roadsters (2008, 2017 and the white 2026 Rocket), a Model Y, a Cybertruck, a Cybercab and Jurek's own avatar. Pick one from the title menu, drag to orbit and scroll to zoom right into the details.",
+        "Nothing here is a downloaded model. Every body panel, wheel, tyre and cabin is built in code from reference photos, then shown with three lighting setups: a soft studio, open daylight and a dark rim light you can swing around the car.",
+        "Try this first: on the 2026 Roadster turn on Aero and Reflektory (headlights), then jump between the Przód, Koło and Wnętrze views to see the front, a wheel up close and the cockpit. The flag button takes you back to the track to drive them."
+      ],
+      "stack": [
+        "three.js",
+        "WebGL",
+        "Procedural modelling",
+        "OrbitControls"
+      ],
+      "image": "project-images/tesla-circuit-studio.webp"
+    },
+    {
+      "hidden": false,
       "slug": "orange",
       "name": "Orange",
       "category": "Game",
