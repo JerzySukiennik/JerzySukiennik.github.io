@@ -24,7 +24,11 @@ export function create({ stage, desk }) {
   const onNow = () => { let t = v.currentTime || 0, i = 0; while (i < FILMS.length - 1 && t > FILMS[i].d) t -= FILMS[i++].d; return [i, t]; };
   let seen = false, hold = false, gone = false, now = -1, el = null;
   controls(v, tv, { small: true, label: () => FILMS[onNow()[0]].name, onOpen: () => { spot.animate([{ transform: "none" }, { transform: "scale(1.02,.955)", offset: 0.28 }, { transform: "scale(.99,1.025)", offset: 0.62 }, { transform: "none" }], { duration: 340, easing: "ease-out" }); open(); } });
-  tv.addEventListener("click", (e) => { if (!matchMedia("(hover:hover)").matches && !e.target.closest("[data-pl]")) tv.classList.toggle("show"); });
+  /* the picture itself opens the big screen; on a phone the first tap only shows the buttons */
+  tv.style.backgroundImage = `url(/assets/cinema/${FILMS[0].id}.jpg)`;
+  tv.addEventListener("click", (e) => { if (e.target.closest("[data-pl]")) return; e.stopPropagation(); if (matchMedia("(hover:hover)").matches || tv.classList.contains("show")) { tv.classList.remove("show"); spot.animate([{ transform: "none" }, { transform: "scale(1.02,.955)", offset: 0.28 }, { transform: "scale(.99,1.025)", offset: 0.62 }, { transform: "none" }], { duration: 340, easing: "ease-out" }); open(); } else tv.classList.add("show"); });
+  let seen_ = null; addEventListener("gz:close", (e) => { if (e.detail === "films" && el) { const p = el.querySelector("video"); if (p && now >= 0) seen_ = { i: now, t: p.currentTime || 0 }; } });
+  document.addEventListener("keydown", (e) => { const w = desk.find("films"); if (!w || w.hidden || w.classList.contains("is-out") || e.target.closest("input,textarea,button")) return; const p = w.querySelector("video"); if (e.key === " ") { e.preventDefault(); p.paused ? p.play().catch(() => {}) : p.pause(); } if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); p.currentTime = Math.max(0, p.currentTime + (e.key === "ArrowRight" ? 5 : -5)); } });
   const run = () => { const go = seen && !hold && !gone && !document.hidden && !calm && !v.dataset.held; if (go) { if (!v.src) v.src = "/assets/cinema/program.mp4"; v.play().then(() => tv.classList.add("on")).catch(() => {}); } else if (!v.paused) v.pause(); };
   new IntersectionObserver((l) => { seen = l[0].isIntersecting; run(); }).observe(spot);
   document.addEventListener("visibilitychange", run);
@@ -34,12 +38,12 @@ export function create({ stage, desk }) {
 
   function play(el, i, from = 0) {
     const f = FILMS[i], p = el.querySelector("video"); now = i;
-    p.classList.toggle("tall", !!f.tall); p.poster = `/assets/cinema/${f.id}.jpg`; p.src = `/assets/cinema/${f.id}.mp4`; p.addEventListener("loadedmetadata", () => { if (from > 1 && from < p.duration - 2) p.currentTime = from; p.play().catch(() => {}); }, { once: true });
+    p.classList.toggle("tall", !!f.tall); const stage_ = el.querySelector(".film-stage"); stage_.style.backgroundImage = `url(/assets/cinema/${f.id}.jpg)`; p.style.opacity = 0; p.addEventListener("playing", () => (p.style.opacity = 1), { once: true }); p.poster = `/assets/cinema/${f.id}.jpg`; p.src = `/assets/cinema/${f.id}.mp4`; p.addEventListener("loadedmetadata", () => { if (from > 1 && from < p.duration - 2) p.currentTime = from; p.play().catch(() => {}); }, { once: true });
     el.querySelector(".film-now").innerHTML = `<b>${esc(f.name)}</b>${f.page ? `<a class="btn" href="${f.page}" data-nav>Open the project</a>` : ""}`;
     el.querySelectorAll("[data-film]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.film === i)));
   }
   function open() {
-    const [i, t] = onNow(), old = desk.find("films");
+    const [i, t] = seen_ ? [seen_.i, seen_.t] : onNow(), old = desk.find("films"); seen_ = null;
     el = desk.open({ id: "films", title: "Films", icon: "film", cls: "w-films", body: `<div class="films"><div class="film-stage"><video playsinline preload="metadata"></video></div><p class="film-now"></p><div class="film-list">${FILMS.map((f, n) => `<button type="button" data-film="${n}" aria-pressed="false"><img src="/assets/cinema/${f.id}.jpg" alt="" width="128" height="72" loading="lazy"><b>${esc(f.name)}</b><em>${clock(f.d)}</em></button>`).join("")}</div></div>` });
     if (old !== el) {
       const p = el.querySelector("video"), next = () => play(el, (now + 1) % FILMS.length);

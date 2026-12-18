@@ -2,7 +2,7 @@
 
 import { Sprite, sheet } from "/assets/sprite.mjs";
 import { SPRITES, spline, soilAt } from "/assets/scene.mjs";
-import { R, pick, clamp, emit } from "/assets/util.mjs";
+import { R, pick, clamp, emit, calm } from "/assets/util.mjs";
 
 const LINES = {
   tower: ["Real rockets. They really fly.", "Press the red one. You know you want to.", "Parachutes: usually."], console: ["Do not press the red button. Kidding. Press it.", "The crew is ready when you are."], workshop: ["Smells like hot plastic. In a good way.", "Layer by layer. Very patient work.", "Measure twice, print once."],
@@ -138,7 +138,7 @@ export function create({ stage, world }) {
     if (mode === "leap") fly(dt); else if (mode === "boat") { paddle(dt); if (mode === "boat") seat(); } else if (mode === "go") { if (walk(go, dt)) { const f = go.done; f(); } }
     else if (mode === "free") {
       if (talk === "walk") { if (walk(go, dt)) { talk = "talk"; until = now + 3200; sp.play(Math.random() < 0.5 ? "wave" : "idle", sp.anim === "wave" ? 10 : 6); if (!quiet && !document.documentElement.classList.contains("has-win")) say(LINES[goal] || LINES.think, 2600); } }
-      else if (now > until) { if (talk === "talk") { talk = "idle"; sp.play("idle", 5); until = now + R(1500, 5000); } else { const st = pick(g.stations.filter((q) => q.key !== goal && (g.mode === "wide" || Math.abs(on_(q.s)[1] - scrollY - innerHeight / 2) < innerHeight * 0.9))); if (!st) until = now + 1000; else { goal = st.key; go = { s: st.s, off: [], run: false }; talk = "walk"; } } }
+      else if (now > until && !calm) { if (talk === "talk") { talk = "idle"; sp.play("idle", 5); until = now + R(1500, 5000); } else { const st = pick(g.stations.filter((q) => q.key !== goal && (g.mode === "wide" || Math.abs(on_(q.s)[1] - scrollY - innerHeight / 2) < innerHeight * 0.9))); if (!st) until = now + 1000; else { goal = st.key; go = { s: st.s, off: [], run: false }; talk = "walk"; } } }
     }
     if (!moved) ramp = 0; afloat(dt);
   }

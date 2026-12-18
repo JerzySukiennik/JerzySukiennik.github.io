@@ -33,7 +33,8 @@ if (LOCAL && window.frameElement) window.gzEdit = { set(m, o = {}) { map = m; la
 
 /* The ground is painted by a worker at the sharpness of the screen. Until it is done the same sky, grass and river stand in as plain colour. */
 let painter = null, busy = false, queued = null, asked = 0;
-function show_(r) { ground.width = r.w; ground.height = r.h; ground.getContext("2d", { alpha: false }).putImageData(new ImageData(new Uint8ClampedArray(r.D.buffer), r.w, r.h), 0, 0); }
+let landed = null; const ground1 = new Promise((ok) => (landed = ok));
+function show_(r) { landed(); ground.width = r.w; ground.height = r.h; ground.getContext("2d", { alpha: false }).putImageData(new ImageData(new Uint8ClampedArray(r.D.buffer), r.w, r.h), 0, 0); }
 function send(o) { if (painter === false) { show_(paint({ ...o, q: 1 })); return; } if (busy) { queued = o; return; } busy = true; painter.postMessage({ id: ++asked, o }); }
 function paintGround(q) {
   const o = groundOf(geo, q || (devicePixelRatio > 1.2 ? 2 : 1)), a = (o.hz / o.H) * 100, b = (o.bank / o.H) * 100;
@@ -298,11 +299,12 @@ if (first) root.classList.add("has-win");
 addEventListener("resize", () => { clearTimeout(sizeT); sizeT = setTimeout(() => layout(), 100); });
 /* the ground is painted in a task of its own, so the page answers sooner */
 setTimeout(() => {
-  paintGround(); root.classList.add("laid");
+  /* a quick coarse ground first, the sharp one right after it */
+  paintGround(1); if (devicePixelRatio > 1.2) ground1.then(() => idle(() => paintGround(2), 200)); root.classList.add("laid");
   const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
-  Promise.race([Promise.all(pics.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+  Promise.race([Promise.all([...pics.map((i) => i.decode().catch(() => {})), Promise.race([ground1, new Promise((r) => setTimeout(r, 1200))])]), new Promise((r) => setTimeout(r, 4000))]).then(() => {
     root.classList.add("ready");
-    idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1" && !calm) load("jurek"); }, 250);
+    idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1") load("jurek"); }, 250);
     idle(() => load("billboard"), 900);
     idle(visit, 2500);
     idle(() => still(() => wallMod().then(() => still(() => !painting && mural.warm())).catch(() => {})), 7000);

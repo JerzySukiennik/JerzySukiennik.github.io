@@ -218,3 +218,12 @@ html.painting .logo{opacity:0}html.painting .lb{opacity:0!important}html.paintin
 .btn:active,.tb-x:active,.finder button:active{transform:translateY(2px)}.menu-b{transition:transform .08s,opacity .25s}
 .win.is-out{pointer-events:none}
 .jk{position:absolute;left:50%;bottom:2px;width:30px;height:86%;translate:-50% 0;pointer-events:auto;cursor:pointer}
+html.flying,html.flying body{touch-action:none;overscroll-behavior:none}
+.tv{background:#14101a center/cover no-repeat;cursor:pointer}.film-stage{background:#14101a center/contain no-repeat}.film-stage video{transition:opacity .2s}
+@media (min-width:760px){.film-list{grid-template-columns:repeat(7,1fr)}.film-stage video{height:min(48vh,460px)}}
+@media (prefers-reduced-motion:reduce){.float.bite{translate:0 9px}}
+.smoke,.birds{position:absolute}.smoke{pointer-events:none}.smoke b{position:absolute;left:0;bottom:0;width:100%;height:100%;border-radius:50%;background:#eef2f5;box-shadow:inset -2px -2px 0 #c7cfd8;opacity:0;animation:puff 4.2s ease-out infinite}.smoke b:nth-child(2){animation-delay:-1.4s}.smoke b:nth-child(3){animation-delay:-2.8s}
+@keyframes puff{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.85}100%{opacity:0;transform:translate(calc(var(--s,1)*22px),calc(var(--s,1)*-58px)) scale(1.9)}}
+.drag b{background-size:200% 100%;image-rendering:pixelated;animation:flap .08s steps(2) infinite}
+.birds{pointer-events:none;animation:fly-by 46s linear infinite;animation-delay:-8s}.birds b{position:absolute;width:calc(var(--s,1)*11px);height:calc(var(--s,1)*7px);background-size:200% 100%;image-rendering:pixelated;animation:flap .5s steps(2) infinite}
+@keyframes fly-by{0%{transform:translate(0,0)}45%{transform:translate(calc(var(--trip)*.45),-18px)}55%,100%{transform:translate(var(--trip),6px)}}

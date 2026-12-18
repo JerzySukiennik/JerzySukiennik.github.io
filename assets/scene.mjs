@@ -100,5 +100,6 @@ export function groundOf(g, q = 2) {
   const shades = []; standing(g).forEach((o) => { shades.push([o.cx + o.w * 0.1, o.base - 2 * s, o.w * (/tree|pine/.test(o.n) ? 0.42 : 0.6), Math.min(15 * s, o.w * 0.09), 0.62]); const w = Math.max(4 * s, (o.w / 56) * 2.4); o.feet.forEach(([x, y]) => shades.push([x + 1.5 * s, y + 1.5 * s, w, 5.5 * s, 0.95])); });
   if (!g.robot.off) shades.push([g.robot.x + 5 * s, g.robot.y, 40 * s * g.robot.k, 9 * s * g.robot.k, 0.8]); if (!g.wall.off) shades.push([g.W / 2 + g.wall.x, g.wall.y + g.wall.h + 2 * s, g.W * 4, 12 * s, 0.9]);
   const d = g.places.dock; if (!d.off) shades.push([d.cx, d.base - 3 * s, d.w * 0.5, 13 * s, 0.8]); g.kayaks.forEach(([x, y], i) => g.off.has("kayak" + i) || shades.push([x, y + 1 * s, 58 * s, 6 * s, 0.8])); g.boats.forEach((b) => shades.push([b.cx, b.base - 2 * s, b.w * 0.5, 7 * s, 0.8]));
-  return { W: Math.ceil(g.W), H: Math.ceil(g.H), V: g.V, q, s, hz: Math.round(g.horizon), bank: Math.round(g.river[0]), rough: g.rough, soil: g.soil, roads, shades };
+  const keep = standing(g).map((o) => [o.cx - o.w * 0.6, o.cx + o.w * 0.6, o.base - 16 * s, o.base + 22 * s]); if (!g.robot.off) keep.push([g.robot.x - 50 * s, g.robot.x + 50 * s, g.robot.y - 20 * s, g.robot.y + 20 * s]);
+  return { keep, wallB: g.wall.off ? -1e9 : g.wall.y + g.wall.h, forest: g.wall.off ? undefined : g.wall.y, W: Math.ceil(g.W), H: Math.ceil(g.H), V: g.V, q, s, hz: Math.round(g.horizon), bank: Math.round(g.river[0]), rough: g.rough, soil: g.soil, roads, shades };
 }

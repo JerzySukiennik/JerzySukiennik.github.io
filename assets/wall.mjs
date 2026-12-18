@@ -536,7 +536,7 @@ export function setWallScene(v) {
   for (const { n } of [...v.trees, ...v.clouds]) if (!pics.has(n)) { const im = new Image(); pics.set(n, im); im.src = `/assets/map/${n}.webp`; im.decode().then(() => { im.ok = true; artCache.clear(); dispatchEvent(new Event("gz:scene")); }).catch(() => {}); }
 }
 function drawWallScene(canvas, p, rows, top) {
-  const r = paint({ W: 400, H: rows, q: FINE, s: around.unit, hz: top + around.horizon, bank: 1e6, x0: p * 400, V: around.span, soil: [{ m: "dark", r: 13, p: [[-40, top + 152], [440, top + 152]] }], roads: [], shades: [[200, top + 149, 4000, 13, 0.9]] }), x0 = p * 400;
+  const r = paint({ W: 400, H: rows, q: FINE, s: around.unit, hz: top + around.horizon, bank: 1e6, x0: p * 400, V: around.span, forest: top, wallB: top + 147, soil: [{ m: "dark", r: 13, p: [[-40, top + 152], [440, top + 152]] }], roads: [], shades: [[200, top + 149, 4000, 13, 0.9]] }), x0 = p * 400;
   canvas.width = r.w; canvas.height = r.h; const c = canvas.getContext("2d"); c.putImageData(new ImageData(new Uint8ClampedArray(r.D.buffer), r.w, r.h), 0, 0);
   const put = (o, shift) => { const im = pics.get(o.n), x = o.x + shift - x0; if (!im || !im.ok || x + o.w / 2 < 0 || x - o.w / 2 > 400) return; c.save(); c.scale(FINE, FINE); c.translate(x, top + o.y); if (o.flip) c.scale(-1, 1); c.drawImage(im, -o.w / 2, -o.h, o.w, o.h); c.restore(); };
   const S = around.span, n = Math.floor(x0 / S); c.imageSmoothingQuality = "high";
