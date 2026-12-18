@@ -94,7 +94,7 @@ function scripts() {
 <script src="/assets/reviews.js?v=${ver("assets/reviews.js")}" defer></script>`;
 }
 
-function page(route, meta) {
+function page(route, meta, extra = "") {
   const w = routeWindow(ctx, route);
   const links = SECTIONS.map((k) => `<a href="/${k}/">${esc(SEC[k].label)}</a>`).join(" | ");
   return `${head(meta)}
@@ -108,7 +108,7 @@ function page(route, meta) {
 <a class="logo" href="/" data-nav aria-label="Gzowo Labs, back to the plot">${LOGO}</a>
 </div>
 <div class="wins" id="wins">
-${route === "/" ? "" : win(w)}
+${route === "/" ? "" : win(w)}${extra}
 ${reviewsWin()}
 </div>
 ${menuButton()}
@@ -126,6 +126,9 @@ for (const key of SECTIONS) rmSync(join(root, key), { recursive: true, force: tr
 
 const homeImage = `${SITE}/${projects[0]?.image || "assets/og.png"}`;
 writeFileSync(join(root, "index.html"), page("/", { title: S.homeTitle, description: S.tagline, url: SITE + "/", image: homeImage }));
+/* GitHub Pages serves 404.html for any address that does not exist: the plot with a small window, and closing it rewrites the address to / */
+const lostWin = win({ id: "lost", route: "/lost/", title: "Not found", icon: "computer", cls: "w-small", body: `<div class="xb lost"><p><b>Nothing lives at this address.</b></p><p>The page may have moved when the plot was rebuilt. Everything is still on the map.</p><p class="lost-go"><a class="btn go" href="/" data-nav>Back to the plot</a>${SECTIONS.map((k) => `<a class="btn" href="/${k}/" data-nav>${esc(SEC[k].label)}</a>`).join("")}</p></div>` });
+writeFileSync(join(root, "404.html"), page("/", { title: `Not found | ${S.titleSuffix}`, description: S.tagline, url: SITE + "/", image: homeImage }, lostWin).replace("<head>", '<head>\n<meta name="robots" content="noindex">').replace(/<link rel="canonical"[^>]*>\n?/, ""));
 
 for (const key of SECTIONS) {
   const list = projects.filter((p) => sectionOf(p) === key);
