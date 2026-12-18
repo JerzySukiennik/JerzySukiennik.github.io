@@ -11,7 +11,7 @@
   "marqueeHowDownload": "IT IS FREE, DOWNLOAD IT AND PLAY",
   "welcome": "<b>Welcome to my web site !!!</b> My name is {owner}, I am from Warsaw and this is <b>everything I make</b>, finally in one place. Pick a door: real <b>ROCKETS</b> that really fly, things I <b>3D PRINT</b>, <b>GAMES</b> you can play in your browser, and <b>SOFTWARE and AI</b> models I train myself. <span class=\"new blink\">NEW!</span> {count} projects inside! Most of it is <b>100&#37; FREE</b>. Have fun !!! ~*~*~",
   "feedTitle": "My Games & Projects",
-  "feedNote": "{count} builds, sorted the way I like them. Click a title to open its page.",
+  "feedNote": "{count} builds, sorted the way I like them. Pick a title to open its page.",
   "feedEnd": "That is everything for now.",
   "feedEndBlink": "Come back soon !!!",
   "wallHint": "psst, the margins are a brick wall.<br>Grab a spray can and paint on it.<br>Old gamers know a secret color.",
@@ -48,7 +48,7 @@
   "github": "https://github.com/JerzySukiennik",
   "rockets": "/rockets/",
   "doorsTitle": "Choose Your Adventure",
-  "doorsNote": "Four doors. Click one.",
+  "doorsNote": "Four doors. Pick one.",
   "recentTitle": "Newest Stuff",
   "recentNote": "The last few things I put up, across all the doors.",
   "sections": {
@@ -76,7 +76,7 @@
       "door": "GAMES",
       "tag": "Play in your browser. No download.",
       "title": "Games",
-      "note": "Click a title to open its page and play.",
+      "note": "Pick a title to open its page and play.",
       "color": "lime"
     },
     "software": {

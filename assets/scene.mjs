@@ -104,5 +104,5 @@ export function groundOf(g, q = 2) {
   /* the launch site stands on a concrete slab, burnt under the engines */
   const P = g.pad, slab = P.off ? [] : [{ m: "pad", r: 34 * P.s, p: [[P.x + 28 * P.s, P.y + 6 * P.s], [P.x + 150 * P.s, P.y + 4 * P.s]] }], scorch = P.off ? null : [P.x + 34 * P.s, P.y + 2 * P.s, 46 * P.s];
   const keep = standing(g).map((o) => [o.cx - o.w * 0.6, o.cx + o.w * 0.6, o.base - 16 * s, o.base + 22 * s]); if (!g.robot.off) keep.push([g.robot.x - 50 * s, g.robot.x + 50 * s, g.robot.y - 20 * s, g.robot.y + 20 * s]);
-  return { slab, scorch, keep, wallB: g.wall.off ? -1e9 : g.wall.y + g.wall.h, forest: g.wall.off ? undefined : g.wall.y, W: Math.ceil(g.W), H: Math.ceil(g.H), V: g.V, q, s, hz: Math.round(g.horizon), bank: Math.round(g.river[0]), rough: g.rough, soil: g.soil, roads, shades };
+  return { bleed: 48, slab, scorch, keep, wallB: g.wall.off ? -1e9 : g.wall.y + g.wall.h, forest: g.wall.off ? undefined : g.wall.y, W: Math.ceil(g.W), H: Math.ceil(g.H), V: g.V, q, s, hz: Math.round(g.horizon), bank: Math.round(g.river[0]), rough: g.rough, soil: g.soil, roads, shades };
 }

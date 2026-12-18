@@ -38,7 +38,7 @@ function show_(r) { landed(); ground.width = r.w; ground.height = r.h; ground.ge
 function send(o) { if (painter === false) { show_(paint({ ...o, q: 1 })); return; } if (busy) { queued = o; return; } busy = true; painter.postMessage({ id: ++asked, o }); }
 function paintGround(q) {
   const o = groundOf(geo, q || (devicePixelRatio > 1.2 ? 2 : 1)), a = (o.hz / o.H) * 100, b = (o.bank / o.H) * 100;
-  ground.style.cssText = `width:${o.W}px;height:${o.H}px;background:linear-gradient(#1668dc,#8cc8f9 ${a * 0.75}%,#e9f6f7 ${a}%,#69be42 ${a}%,#459a34 ${b}%,#2b8fe4 ${b}%,#1867c6)`;
+  ground.style.cssText = `left:${-o.bleed}px;width:${o.W + 2 * o.bleed}px;height:${o.H}px;background:linear-gradient(#1668dc,#8cc8f9 ${a * 0.75}%,#e9f6f7 ${a}%,#69be42 ${a}%,#459a34 ${b}%,#2b8fe4 ${b}%,#1867c6)`;
   if (painter === null) { try { const u = import.meta.resolve ? import.meta.resolve("/assets/ground.mjs") : "/assets/ground.mjs"; painter = new Worker(u, { type: "module" }); painter.onmessage = (e) => { busy = false; const next = queued; queued = null; if (!next || e.data.w) show_(e.data); if (next) send(next); }; painter.onerror = () => { painter = false; busy = false; send(queued || o); queued = null; }; } catch (e) { painter = false; } }
   send(o);
 }
@@ -288,6 +288,10 @@ document.addEventListener("click", (e) => {
 });
 /* on a touch screen, games that need a keyboard say so */
 addEventListener("gz:open", (e) => { if (!/^sec-(games|software)$/.test(e.detail) || !matchMedia("(pointer:coarse)").matches) return; fetch("/data/finder.json").then((r) => r.json()).then((T) => document.querySelectorAll(`[data-win="${e.detail}"] a.card[data-slug]`).forEach((c) => { const t = T[c.dataset.slug]; if (t && t.mob === 0) c.classList.add("kbd"); })).catch(() => {}); });
+/* returning visitors see what is new since their last visit */
+let seenNow = null; const seenBefore = (() => { try { return JSON.parse(localStorage.getItem("gzSeen") || "null"); } catch (e) { return null; } })();
+setTimeout(() => data().then((d) => { seenNow = d.projects.map((p) => p.slug); try { localStorage.setItem("gzSeen", JSON.stringify(seenNow)); } catch (e) {} }).catch(() => {}), 4000);
+addEventListener("gz:open", (e) => { if (!seenBefore || !String(e.detail).startsWith("sec-")) return; document.querySelectorAll(`[data-win="${e.detail}"] a.card[data-slug]`).forEach((c) => { if (!seenBefore.includes(c.dataset.slug)) c.classList.add("fresh"); }); });
 const extra2 = (id) => (id === "reviews" ? (menu(false), show(winOf("reviews"))) : extra(id));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && e.target.matches && e.target.matches("[data-search]") && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; e.target.dispatchEvent(new Event("input", { bubbles: true })); return; }
@@ -318,7 +322,7 @@ setTimeout(() => {
   /* a quick coarse ground first, the sharp one right after it */
   paintGround(1); if (devicePixelRatio > 1.2) ground1.then(() => idle(() => paintGround(2), 200)); root.classList.add("laid");
   const pics = [...world.querySelectorAll("img.spr, .prop")].filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && r.width; });
-  Promise.race([Promise.all([...pics.map((i) => i.decode().catch(() => {})), Promise.race([ground1, new Promise((r) => setTimeout(r, 1200))])]), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+  Promise.race([Promise.all([...pics.map((i) => i.decode().catch(() => {})), Promise.race([ground1, new Promise((r) => setTimeout(r, 700))])]), new Promise((r) => setTimeout(r, 4000))]).then(() => {
     root.classList.add("ready");
     idle(() => { load("chat"); load("pets"); if (store("gzowoAvatarOff") !== "1") load("jurek"); }, 250);
     idle(() => load("billboard"), 900);

@@ -39,6 +39,7 @@ function stroke(W, H, top, p, r, amp, f1, f2, hit) {
 
 /* o: W, H in page pixels, q buffer pixels per page pixel, s scale of the plot, x0 how far along the plot it starts */
 export function paint(o) {
+  const L = o.bleed || 0; if (L) { const sx = (p) => p.map((e) => [e[0] + L, ...e.slice(1)]); o = { ...o, W: o.W + 2 * L, x0: (o.x0 || 0) - L, roads: (o.roads || []).map((q) => ({ ...q, p: sx(q.p) })), soil: (o.soil || []).map((q) => ({ ...q, p: sx(q.p) })), slab: (o.slab || []).map((q) => ({ ...q, p: sx(q.p) })), shades: (o.shades || []).map(([x, ...r]) => [x + L, ...r]), keep: (o.keep || []).map(([a, b, ...r]) => [a + L, b + L, ...r]), scorch: o.scorch && [o.scorch[0] + L, ...o.scorch.slice(1)] }; }
   const { W, H, q, s, hz, bank, x0 = 0 } = o, w = W * q, h = H * q, D = new Uint32Array(w * h), u = s * q, B = book(u), f = 1 / s;
   const dot = (x, y, v) => { if (x >= 0 && x < w && y >= 0 && y < h) D[y * w + x] = v; }, block = (x, y, v) => { let i = y * q * w + x * q; if (q === 2) { D[i] = D[i + 1] = v; i += w; D[i] = D[i + 1] = v; return; } for (let j = 0; j < q; j++, i += w) for (let k = 0; k < q; k++) D[i + k] = v; };
   /* sky */

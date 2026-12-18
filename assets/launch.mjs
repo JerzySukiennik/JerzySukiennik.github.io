@@ -112,7 +112,7 @@ export function create({ stage, world, desk }) {
     while (!crew.every((a) => a.in) && !dead()) await wait(40);
     const car = div("car"); const [cx, y0] = at(136, 20), [, y1] = at(136, PAD.floor + 4); car.style.cssText = `left:${cx - 8 * g.s}px;top:0;width:${16 * g.s}px;height:${20 * g.s}px;z-index:${z}`;
     fly(() => ({ x: cx, y: y0 - 60 * g.s, z: cam.z }), 600); await nap(400);
-    await tween(1800, (u) => { const y = lerp(y0, y1, ease(u)); car.style.transform = `translateY(${y - 20 * g.s}px)`; cam.x = lerp(cx, at(70, 0)[0], ease(clamp(u * 1.4 - 0.4))); cam.y = y; aim(); }); car.remove();
+    const z0 = cam.z; await tween(1800, (u) => { const y = lerp(y0, y1, ease(u)); car.style.transform = `translateY(${y - 20 * g.s}px)`; cam.z = z0 * (1 + 0.05 * ease(u)); cam.x = lerp(cx, at(70, 0)[0], ease(clamp(u * 1.4 - 0.4))); cam.y = y; aim(); }); car.remove();
     const floor = at(0, PAD.floor)[1], rail = z;
     for (const [i, a] of crew.entries()) {
       a.x = at(106, 0)[0]; a.y = floor; a.k = q * 0.82; a.b = 0; a.sp.el.style.visibility = ""; a.in = false;

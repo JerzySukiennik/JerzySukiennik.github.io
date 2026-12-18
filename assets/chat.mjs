@@ -19,7 +19,7 @@ export function create({ stage, desk, data }) {
   document.addEventListener("visibilitychange", run); addEventListener("gz:wall", () => setTimeout(run));
   function place() { const a = sp.S.a.idle, k = (g.person / 64) * 1.02 * g.robot.k; sp.scale(k); const w = a.w * k, h = a.h * k; btn.style.cssText = `left:${g.robot.x - w / 2}px;top:${g.robot.y - h + 4 * k}px;width:${w}px;height:${h}px;z-index:${Math.round(g.robot.zi)}${g.robot.off ? ";visibility:hidden" : ""}`; sp.el.style.transform = ""; }
 
-  let names = null; data().then((d) => (names = Object.fromEntries(d.projects.map((p) => [p.slug, p.name])))).catch(() => {});
+  let names = null; setTimeout(() => data().then((d) => (names = Object.fromEntries(d.projects.map((p) => [p.slug, p.name])))).catch(() => {}), 3000);
   /* a link in an answer opens its window and the chat steps aside */
   addEventListener("gz:open", () => { if (box && !box.hidden) shut(); });
   function link(p, text) {
