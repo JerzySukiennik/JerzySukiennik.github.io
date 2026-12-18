@@ -44,7 +44,7 @@ function paintGround(q) {
 }
 /* tufts of grass in front of everything that stands on the ground */
 function skirts() {
-  const q = devicePixelRatio > 1.2 ? 2 : 1, s = geo.s, L = standing(geo).map((o, n) => { const P = o.feet, pts = []; for (let i = 0; i < P.length; i++) { const [x, y] = P[i], [x2, y2] = P[i + 1] || P[i], d = Math.hypot(x2 - x, y2 - y), m = d > (o.w / 56) * 2.6 ? 1 : Math.max(1, Math.round(d / (2.6 * s))); for (let k = 0; k < m; k++) pts.push([x + ((x2 - x) * k) / m, y + ((y2 - y) * k) / m]); } return { z: Math.round(o.zi) + 1, n, pts }; });
+  const q = devicePixelRatio > 1.2 ? 2 : 1, s = geo.s, L = standing(geo).filter((o) => o.n !== "olm" && o.n !== "gantry").map((o, n) => { const P = o.feet, pts = []; for (let i = 0; i < P.length; i++) { const [x, y] = P[i], [x2, y2] = P[i + 1] || P[i], d = Math.hypot(x2 - x, y2 - y), m = d > (o.w / 56) * 2.6 ? 1 : Math.max(1, Math.round(d / (2.6 * s))); for (let k = 0; k < m; k++) pts.push([x + ((x2 - x) * k) / m, y + ((y2 - y) * k) / m]); } return { z: Math.round(o.zi) + 1, n, pts }; });
   if (!geo.wall.off) { const pts = []; for (let x = geo.wall.x; x < geo.W; x += 2.6 * s) pts.push([x, geo.wall.y + geo.wall.h]); L.push({ z: 0, n: 77, pts }); }
   tufts.replaceChildren(...L.filter((o) => o.pts.length).map(({ z, n, pts }) => {
     const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]), x0 = Math.floor(Math.min(...X) - 12 * s), y0 = Math.floor(Math.min(...Y) - 18 * s), w = Math.ceil(Math.max(...X) + 12 * s) - x0, h = Math.ceil(Math.max(...Y) + 5 * s) - y0, deep = pts.filter((p) => soilAt(geo, ...p) === "dark").length > pts.length / 2;
