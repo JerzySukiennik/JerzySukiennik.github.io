@@ -117,6 +117,7 @@ export function create({ stage, desk }) {
     const eat = (c) => { c.preventDefault(); c.stopPropagation(); }; addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, true), 400);
   }, true);
   addEventListener("gz:open", (e) => { if (e.detail !== "fishing" && state !== "idle") cancel(); });
+  addEventListener("gz:wish", () => { if (state !== "idle" || float) { run++; clear(); } });
 
   function say(body, again) {
     const el = desk.open({ id: "fishing", title: "Fishing", cls: "w-dialog", body: "<div></div>" });
